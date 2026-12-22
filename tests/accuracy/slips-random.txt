@@ -1,0 +1,28 @@
+# Slips onto neighbouring keys (spelling switched on). The sentences are made up; a program then hit a random
+# neighbouring key once in one or two words of each. Made before the second version was run, and measured once after it.
+# Some slips make another real word, which no spelling check can see. GPL-3.0-or-later.
+slip | the nursr wkll visit on thursday | The nurse will visit on Thursday.
+slip | i woild likr some toast and butter | I would like some toast and butter.
+slip | can you chaege my tablet | Can you charge my tablet?
+slip | we had cinner in the garden | We had dinner in the garden.
+slip | the bus was late agsin | The bus was late again.
+slip | pleasw close the curtains | Please close the curtains.
+slip | my grother works at the library | My brother works at the library.
+slip | she founx her glasses under the chair | She found her glasses under the chair.
+slip | what timw does the shoo open | What time does the shop open?
+slip | i firgot to answer your message | I forgot to answer your message.
+slip | the pillow keeps slkpping down | The pillow keeps slipping down.
+slip | did you cinish the vrossword | Did you finish the crossword?
+slip | they watched football all afternoln | They watched football all afternoon.
+slip | my shoulddr hurts today | My shoulder hurts today.
+slip | vould you move the lamp a kittle | Could you move the lamp a little?
+slip | the kettle is beoken | The kettle is broken.
+slip | i heard misic from the kitchej | I heard music from the kitchen.
+slip | we need mors bread and cheese | We need more bread and cheese.
+slip | is the rakp ready yet | Is the ramp ready yet?
+slip | the puppy chswed my slopper | The puppy chewed my slipper.
+slip | i slept badly last niggt | I slept badly last night.
+slip | he wdote a oetter to the council | He wrote a letter to the council.
+slip | the woup neede more pepper | The soup needs more pepper.
+slip | where did you put the rrmote | Where did you put the remote?
+slip | our neighbour painyed the fence | Our neighbour painted the fence.

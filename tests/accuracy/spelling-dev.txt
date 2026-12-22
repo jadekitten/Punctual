@@ -1,0 +1,16 @@
+# Spelling sentences (spelling switched on), used while building.
+spelling | i definately recieved the letter | I definitely received the letter.
+spelling | teh shop is closed tommorow | The shop is closed tomorrow.
+spelling | can you beleive it | Can you believe it?
+spelling | we went to the libary on wendesday | We went to the library on Wednesday.
+spelling | it was a realy good film | It was a really good film.
+spelling | my freind is comming over | My friend is coming over.
+spelling | thank you for your pateince | Thank you for your patience.
+spelling | the resturant was full | The restaurant was full.
+spelling | i need to seperate the washing | I need to separate the washing.
+spelling | she has an appointmnet at ten | She has an appointment at ten.
+keep | lol u r so funny | Lol, u r so funny. | Lol u r so funny. | LOL, u r so funny. | LOL u r so funny.
+keep | im gonna watch bluey with nana | I'm gonna watch Bluey with Nana. | I'm gonna watch Bluey with nana. | I'm gonna watch bluey with nana.
+keep | my friend siobhan makes jollof | My friend Siobhan makes jollof. | My friend siobhan makes jollof. | My friend Siobhan makes Jollof.
+keep | the colour of the theatre was grey | The colour of the theatre was grey.
+keep | we realised the centre was closed | We realised the centre was closed.

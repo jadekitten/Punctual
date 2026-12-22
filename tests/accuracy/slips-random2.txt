@@ -1,0 +1,32 @@
+# More slips made the same way: a program hit a random neighbouring key in one or two words (of three letters or more).
+# Made before Punctual learned to ask about slips that are real words, and measured once after it. GPL-3.0-or-later.
+slip | the game runs better on my ole laptop | The game runs better on my old laptop.
+slip | xan we play something together tonight | Can we play something together tonight?
+slip | my wheelchair battery is slmost flat | My wheelchair battery is almost flat.
+slip | sbe said the update broke everything | She said the update broke everything.
+slip | i need help gerting dressed today | I need help getting dressed today.
+slip | do you know whede the charger went | Do you know where the charger went?
+slip | thd controller has too many buttons | The controller has too many buttons.
+slip | we might go to the beach on wunday | We might go to the beach on Sunday.
+slip | he never anxwers hjs phone | He never answers his phone.
+slip | aould you pass me the glanket | Would you pass me the blanket?
+slip | the doctor changed my tabpets | The doctor changed my tablets.
+slip | i ordered pizza for everyome | I ordered pizza for everyone.
+slip | the lift wzs out of order again | The lift was out of order again.
+slip | have you seen my otber shoe | Have you seen my other shoe?
+slip | that film wws really boring | That film was really boring.
+slip | my hands are cold tnis morning | My hands are cold this morning.
+slip | tjey moved to a bigger house | They moved to a bigger house.
+slip | is djnner nearly ready | Is dinner nearly ready?
+slip | tje website keeps crashinv | The website keeps crashing.
+slip | i wany to learn how to draw | I want to learn how to draw.
+slip | her dob likes the show | Her dog likes the snow.
+slip | ths meeting starta at noon | The meeting starts at noon.
+slip | could someone open the feont door | Could someone open the front door?
+slip | we watchef the birds from the window | We watched the birds from the window.
+slip | it rsined the ahole weekend | It rained the whole weekend.
+slip | you can horrow my headphones | You can borrow my headphones.
+slip | tye bdd needs clean sheets | The bed needs clean sheets.
+slip | wht did they cancel the shlw | Why did they cancel the show?
+slip | i saved yhe last slice for uou | I saved the last slice for you.
+slip | his new jov starts next week | His new job starts next week.

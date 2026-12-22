@@ -1,0 +1,54 @@
+<!--
+  Punctual - offers punctuation, capitals and (if you like) spelling for what you typed. You decide.
+  Copyright (C) 2026 Sara Drew (jadekitten)
+  SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<Window x:Class="Punctual.OfferWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Punctual suggests" Width="600" SizeToContent="Height" MinWidth="440" MaxHeight="640"
+        Background="{DynamicResource Bg}" Foreground="{DynamicResource Text}"
+        FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="14"
+        Topmost="True" ShowInTaskbar="False" ResizeMode="CanResize" WindowStyle="ToolWindow" WindowStartupLocation="Manual" UseLayoutRounding="True"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <DockPanel Margin="16,12,16,14">
+        <TextBlock x:Name="Summary" DockPanel.Dock="Top" Style="{StaticResource Muted}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" AutomationProperties.AutomationId="Summary"/>
+
+        <StackPanel DockPanel.Dock="Bottom">
+            <CheckBox x:Name="SpellingSwitch" Style="{StaticResource Switch}" Margin="0,12,0,0" HorizontalAlignment="Left" Checked="Spelling_Changed" Unchecked="Spelling_Changed"
+                      AutomationProperties.Name="Suggest spellings too" ToolTip="Also suggest spellings (Alt+S). Punctual remembers your choice."/>
+            <WrapPanel Margin="0,12,0,0">
+                <Button x:Name="UseButton" Style="{StaticResource PrimaryButton}" Content="Use this  (Enter)" Click="Use_Click" MinHeight="44" MinWidth="150" Margin="0,0,8,6"
+                        AutomationProperties.Name="Use this" ToolTip="Put the suggestion in place of what you typed (Enter)"/>
+                <Button x:Name="KeepButton" Style="{StaticResource BtnBase}" Content="Keep mine  (Esc)" Click="Keep_Click" MinHeight="44" MinWidth="140" Margin="0,0,8,6"
+                        AutomationProperties.Name="Keep mine" ToolTip="Close this and leave your text exactly as it is (Esc)"/>
+                <Button x:Name="EditButton" Style="{StaticResource GhostButton}" Content="Edit first" Click="Edit_Click" MinHeight="44" Margin="0,0,8,6"
+                        ToolTip="Change the suggestion yourself before using it (Alt+E)"/>
+                <Button x:Name="CopyButton" Style="{StaticResource GhostButton}" Content="Copy" Click="Copy_Click" MinHeight="44" Margin="0,0,8,6"
+                        ToolTip="Copy the suggestion, to paste wherever you like (Alt+C)"/>
+                <Button x:Name="UndoButton" Style="{StaticResource BtnBase}" Content="Put my words back" Click="Undo_Click" MinHeight="44" Margin="0,0,8,6" Visibility="Collapsed"
+                        ToolTip="Undo the last suggestion you used, and bring back exactly what you typed (Alt+U)"/>
+                <Button x:Name="HelpButton" Style="{StaticResource GhostButton}" Content="?" Click="Help_Click" MinHeight="44" MinWidth="44" Margin="0,0,0,6"
+                        AutomationProperties.Name="Help" ToolTip="Help about this window (F1)"/>
+            </WrapPanel>
+        </StackPanel>
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="0,10,0,0">
+            <StackPanel>
+                <Border x:Name="SuggestCard" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Accent}" BorderThickness="2" CornerRadius="10" Padding="14,12">
+                    <Grid>
+                        <TextBlock x:Name="Suggestion" TextWrapping="Wrap" AutomationProperties.AutomationId="Suggestion"/>
+                        <TextBox x:Name="Editor" AcceptsReturn="False" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.Name="Your changes to the suggestion"
+                                 ToolTip="Change anything you like, then press Enter to use it. Shift+Enter starts a new line."/>
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="Legend" Style="{StaticResource Muted}" FontSize="12" Margin="2,6,0,0" TextWrapping="Wrap" Text="Changes are underlined. Spellings have a wavy line."/>
+                <StackPanel x:Name="ChoicesPanel" Margin="2,10,0,0" Visibility="Collapsed"/>
+                <StackPanel x:Name="TypedPanel" Margin="2,10,0,0">
+                    <TextBlock Style="{StaticResource Muted}" FontSize="12" Text="What you typed"/>
+                    <TextBlock x:Name="Typed" TextWrapping="Wrap" Margin="0,2,0,0" Foreground="{DynamicResource SubText}" AutomationProperties.AutomationId="Typed"/>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

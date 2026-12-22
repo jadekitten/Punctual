@@ -1,0 +1,101 @@
+# Punctual accuracy sentences: the held-back set, only run after the engine was finished.
+# Written at the same time as dev.txt, before any model output was seen. No real messages. GPL-3.0-or-later.
+# category | typed | expected | other acceptable answers...    (\n = new line)
+statement | the heating has been off since last night | The heating has been off since last night.
+statement | i finished the book you lent me and i loved it | I finished the book you lent me, and I loved it. | I finished the book you lent me and I loved it.
+statement | he works from home most days | He works from home most days.
+statement | because of the snow the school is closed | Because of the snow, the school is closed. | Because of the snow the school is closed.
+statement | the cat is asleep on my keyboard | The cat is asleep on my keyboard.
+statement | let me know if you need anything | Let me know if you need anything.
+statement | i tried calling but nobody answered | I tried calling, but nobody answered. | I tried calling but nobody answered.
+statement | my carer comes at nine every morning | My carer comes at nine every morning.
+statement | there is a parking space right outside | There is a parking space right outside.
+statement | we should probably book a table | We should probably book a table.
+question | have you eaten yet | Have you eaten yet?
+question | who is picking up the kids | Who is picking up the kids?
+question | could you send that again | Could you send that again?
+question | which one do you like best | Which one do you like best?
+question | does the venue have an accessible toilet | Does the venue have an accessible toilet?
+question | how much was it | How much was it?
+question | when are you moving house | When are you moving house?
+question | should i bring anything | Should I bring anything?
+question | what did the doctor say | What did the doctor say?
+question | will you be there on sunday | Will you be there on Sunday?
+question | that was yesterday wasnt it | That was yesterday, wasn't it?
+notquestion | she explained why the train was cancelled | She explained why the train was cancelled.
+notquestion | where we went last year was better | Where we went last year was better.
+notquestion | i know who did it | I know who did it.
+notquestion | whatever you decide is fine with me | Whatever you decide is fine with me.
+notquestion | what i need is a rest | What I need is a rest.
+notquestion | ask her when the parcel is coming | Ask her when the parcel is coming.
+names | olivia and ben are getting married in june | Olivia and Ben are getting married in June.
+names | i ordered it from amazon on monday | I ordered it from Amazon on Monday.
+names | we flew from paris to new york | We flew from Paris to New York.
+names | my friend priya lives in wales | My friend Priya lives in Wales.
+names | he is learning german at school | He is learning German at school.
+names | the bbc did a story about it | The BBC did a story about it.
+names | have you met my brother daniel | Have you met my brother Daniel? | Have you met my brother, Daniel?
+names | we spent easter in scotland | We spent Easter in Scotland.
+names | will said he might come | Will said he might come.
+names | i used google maps to find it | I used Google Maps to find it. | I used Google maps to find it.
+names | they march every march | They march every March.
+i | i know i said i would | I know I said I would.
+i | no i have not seen it | No, I have not seen it. | No I have not seen it.
+i | before i forget i have your jacket | Before I forget, I have your jacket. | Before I forget I have your jacket.
+contraction | we arent going anymore | We aren't going anymore.
+contraction | im sorry i didnt see your message | I'm sorry, I didn't see your message. | I'm sorry I didn't see your message. | I'm sorry. I didn't see your message.
+contraction | theyre on their way | They're on their way.
+contraction | ive got a headache | I've got a headache.
+contraction | he wouldnt listen to me | He wouldn't listen to me.
+contraction | theres a parcel for you | There's a parcel for you.
+contraction | its not a problem | It's not a problem.
+contraction | the company changed its name | The company changed its name.
+contraction | lets see what happens | Let's see what happens.
+contraction | he never lets me win | He never lets me win.
+contraction | they were happy with it | They were happy with it.
+contraction | ill bring the drinks if youll bring the food | I'll bring the drinks if you'll bring the food.
+contraction | mum has been ill all week | Mum has been ill all week.
+contraction | id rather stay home | I'd rather stay home.
+contraction | she said shes fine but i dont believe her | She said she's fine, but I don't believe her. | She said she's fine but I don't believe her.
+list | we saw lions tigers and bears | We saw lions, tigers and bears. | We saw lions, tigers, and bears.
+list | can you get apples pears and grapes | Can you get apples, pears and grapes? | Can you get apples, pears, and grapes?
+list | she is kind funny and very clever | She is kind, funny and very clever. | She is kind, funny, and very clever.
+list | tea\ncoffee\nsugar\nbiscuits | Tea\nCoffee\nSugar\nBiscuits
+list | 1. charge the chair\n2. find my badge\n3. book the taxi | 1. Charge the chair\n2. Find my badge\n3. Book the taxi
+slang | haha yeah i saw that | Haha, yeah, I saw that. | Haha yeah, I saw that. | Haha, yeah I saw that. | Haha yeah I saw that.
+slang | gotta go talk soon | Gotta go, talk soon. | Gotta go. Talk soon.
+slang | thx for the help | Thx for the help.
+slang | r u free tonight | R u free tonight?
+slang | tbh i didnt like it | Tbh, I didn't like it. | Tbh I didn't like it. | TBH, I didn't like it. | TBH I didn't like it.
+slang | nah its cool | Nah, it's cool. | Nah it's cool.
+slang | dunno maybe later | Dunno, maybe later. | Dunno. Maybe later.
+runon | good morning did you sleep well | Good morning. Did you sleep well? | Good morning, did you sleep well? | Good morning! Did you sleep well?
+runon | the appointment went well they want to see me again in a month | The appointment went well. They want to see me again in a month. | The appointment went well, they want to see me again in a month.
+runon | im on my way traffic is bad | I'm on my way. Traffic is bad. | I'm on my way, traffic is bad.
+runon | sorry for the short reply typing is hard today are you ok | Sorry for the short reply. Typing is hard today. Are you ok? | Sorry for the short reply, typing is hard today. Are you ok?
+runon | i finally watched it i think you would like it too | I finally watched it. I think you would like it too. | I finally watched it. I think you would like it, too.
+runon | dont wait for me i will eat when i get home | Don't wait for me. I will eat when I get home. | Don't wait for me, I will eat when I get home.
+runon | happy birthday i hope you have a great day | Happy birthday! I hope you have a great day. | Happy birthday. I hope you have a great day. | Happy birthday, I hope you have a great day. | Happy Birthday. I hope you have a great day.
+numbers | flight ba2490 leaves at 10:45 | Flight BA2490 leaves at 10:45. | Flight ba2490 leaves at 10:45.
+numbers | it cost £15.99 with delivery | It cost £15.99 with delivery.
+numbers | i am in room 12 on the 3rd floor | I am in room 12 on the 3rd floor.
+numbers | the link is https://example.org/help | The link is https://example.org/help | The link is https://example.org/help.
+numbers | we need about 2.5 metres of ramp | We need about 2.5 metres of ramp.
+partial | Hi there. i wanted to ask about the job | Hi there. I wanted to ask about the job.
+partial | great, see you then! | Great, see you then!
+partial | wow! did you make that? | Wow! Did you make that?
+partial | hmm... not sure about that one | Hmm... not sure about that one. | Hmm... Not sure about that one.
+partial | hello tom\ni have sent the photos\nlet me know what you think | Hello Tom,\nI have sent the photos.\nLet me know what you think. | Hello Tom\nI have sent the photos.\nLet me know what you think.
+partial | good luck today 🎉 | Good luck today 🎉 | Good luck today. 🎉 | Good luck today! 🎉
+correct | I tried calling, but nobody answered. | I tried calling, but nobody answered.
+correct | Have you eaten yet? | Have you eaten yet?
+correct | Olivia's sister can't come - she's in New York. | Olivia's sister can't come - she's in New York.
+correct | Hi Tom,\n\nThe photos are attached.\n\nBest wishes,\nSara | Hi Tom,\n\nThe photos are attached.\n\nBest wishes,\nSara
+correct | 'It's fine,' he said, 'honestly.' | 'It's fine,' he said, 'honestly.'
+correct | My eBay order (the blue one) hasn't arrived. | My eBay order (the blue one) hasn't arrived.
+correct | No way!!! | No way!!!
+correct | Three things matter: time, money and rest. | Three things matter: time, money and rest.
+correct | Write to help@example.org, please. | Write to help@example.org, please.
+correct | She said yes, e.g. to the first two. | She said yes, e.g. to the first two.
+correct | Meet at St. Mary's at 5 p.m. on Friday. | Meet at St. Mary's at 5 p.m. on Friday.
+correct | Really? Yes! Good. | Really? Yes! Good.

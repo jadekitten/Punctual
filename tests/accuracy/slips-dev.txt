@@ -1,0 +1,9 @@
+# Slips onto neighbouring keys (spelling switched on), used while building. Made-up sentences. GPL-3.0-or-later.
+slip | my daughrer(ruby) has the blue slibg | My daughter (Ruby) has the blue sling.
+slip | i am going to the shpp tomorriw | I am going to the shop tomorrow.
+slip | cab you hwlp me with somethibg | Cab you help me with something?
+slip | the kitcgen is clesn now | The kitchen is clean now.
+slip | my wheelchsir needs a new batteru | My wheelchair needs a new battery.
+slip | we wprk on frisay | We work on Friday.
+slip | thank you for the birthdat card | Thank you for the birthday card.
+slip | she gsve me a blsnket | She gave me a blanket.

@@ -1,0 +1,101 @@
+# Punctual accuracy sentences: the set used while building.
+# Written for this project by Claude for Sara Drew; no real messages. GPL-3.0-or-later.
+# category | typed | expected | other acceptable answers...    (\n = new line)
+statement | the bus was late again so i walked home | The bus was late again, so I walked home. | The bus was late again so I walked home.
+statement | my new chair arrived this morning | My new chair arrived this morning.
+statement | she left her keys on the kitchen table | She left her keys on the kitchen table.
+statement | we ran out of milk | We ran out of milk.
+statement | the meeting has been moved to three | The meeting has been moved to three.
+statement | after lunch i need to lie down for an hour | After lunch, I need to lie down for an hour. | After lunch I need to lie down for an hour.
+statement | please send me the form when you get a chance | Please send me the form when you get a chance.
+statement | i really enjoyed the film but the ending was strange | I really enjoyed the film, but the ending was strange. | I really enjoyed the film but the ending was strange.
+statement | if it rains tomorrow we will stay in | If it rains tomorrow, we will stay in. | If it rains tomorrow we will stay in.
+statement | the lift is broken so i can not get upstairs | The lift is broken, so I can not get upstairs. | The lift is broken so I can not get upstairs.
+question | what time does the shop close | What time does the shop close?
+question | are you coming to dinner tonight | Are you coming to dinner tonight?
+question | can you help me with this please | Can you help me with this, please? | Can you help me with this please?
+question | where did you put the remote | Where did you put the remote?
+question | do you know if the pharmacy is open | Do you know if the pharmacy is open?
+question | how was your weekend | How was your weekend?
+question | why is it so cold in here | Why is it so cold in here?
+question | did they ever fix the ramp | Did they ever fix the ramp?
+question | is there a step at the front door | Is there a step at the front door?
+question | would tuesday work for you | Would Tuesday work for you?
+question | you got home ok right | You got home ok, right?
+notquestion | i asked him what time it was | I asked him what time it was.
+notquestion | when i got there the door was locked | When I got there, the door was locked. | When I got there the door was locked.
+notquestion | what a lovely surprise | What a lovely surprise. | What a lovely surprise!
+notquestion | tell me how you made it | Tell me how you made it.
+notquestion | i wonder if she got the letter | I wonder if she got the letter.
+notquestion | how you feel matters to me | How you feel matters to me.
+names | i saw emma and james at the library | I saw Emma and James at the library.
+names | we are going to london on friday | We are going to London on Friday.
+names | my doctor is called doctor patel | My doctor is called Doctor Patel. | My doctor is called doctor Patel.
+names | my birthday is in october | My birthday is in October.
+names | she speaks french and a little spanish | She speaks French and a little Spanish.
+names | i watched it on netflix with sarah | I watched it on Netflix with Sarah.
+names | the train from manchester gets in at six | The train from Manchester gets in at six.
+names | we had turkey for christmas | We had turkey for Christmas.
+names | mark said he would call | Mark said he would call.
+names | the nhs letter came today | The NHS letter came today.
+names | i may go in may | I may go in May.
+i | i think i left it at yours | I think I left it at yours.
+i | yes i did | Yes, I did. | Yes I did.
+i | when i was ten i broke my arm | When I was ten, I broke my arm. | When I was ten I broke my arm.
+contraction | i dont think im well enough to come | I don't think I'm well enough to come.
+contraction | thats fine dont worry about it | That's fine, don't worry about it. | That's fine. Don't worry about it. | That's fine; don't worry about it.
+contraction | ill call you later | I'll call you later.
+contraction | i cant find my glasses | I can't find my glasses.
+contraction | they havent replied yet | They haven't replied yet.
+contraction | whats the wifi password | What's the wifi password? | What's the WiFi password? | What's the Wifi password?
+contraction | its raining again | It's raining again.
+contraction | the dog hurt its paw | The dog hurt its paw.
+contraction | lets go to the park | Let's go to the park.
+contraction | she lets me borrow her car | She lets me borrow her car.
+contraction | we were going to call you | We were going to call you.
+contraction | id love to see it | I'd love to see it.
+contraction | he was ill last week | He was ill last week.
+contraction | youre right and im wrong | You're right, and I'm wrong. | You're right and I'm wrong.
+contraction | bring your id card | Bring your ID card. | Bring your id card.
+list | i need bread milk eggs and butter | I need bread, milk, eggs and butter. | I need bread, milk, eggs, and butter.
+list | we invited tom lucy and ahmed | We invited Tom, Lucy and Ahmed. | We invited Tom, Lucy, and Ahmed.
+list | the colours are red green and blue | The colours are red, green and blue. | The colours are red, green, and blue.
+list | bread\nmilk\neggs | Bread\nMilk\nEggs
+list | - call the doctor\n- pay the rent\n- water the plants | - Call the doctor\n- Pay the rent\n- Water the plants
+slang | lol that was so funny | Lol, that was so funny. | Lol that was so funny. | LOL, that was so funny. | LOL that was so funny.
+slang | im gonna be late sorry | I'm gonna be late, sorry. | I'm gonna be late. Sorry.
+slang | idk what u mean | Idk what u mean. | IDK what u mean.
+slang | omg no way | Omg, no way. | Omg no way. | OMG, no way. | OMG no way.
+slang | wanna grab food later | Wanna grab food later?
+slang | yeah nah im good | Yeah, nah, I'm good. | Yeah nah, I'm good. | Yeah nah I'm good.
+slang | brb getting tea | Brb, getting tea. | BRB, getting tea. | Brb getting tea. | BRB getting tea.
+runon | hi how are you i am good thanks | Hi, how are you? I am good, thanks. | Hi, how are you? I am good. Thanks. | Hi! How are you? I am good, thanks. | Hi. How are you? I am good, thanks.
+runon | i got your message sorry i was asleep i will call you tomorrow | I got your message. Sorry, I was asleep. I will call you tomorrow. | I got your message. Sorry, I was asleep, I will call you tomorrow. | I got your message, sorry I was asleep. I will call you tomorrow. | I got your message. Sorry I was asleep. I will call you tomorrow.
+runon | the parcel came today it was smaller than i expected | The parcel came today. It was smaller than I expected.
+runon | thank you so much for the flowers they are beautiful | Thank you so much for the flowers. They are beautiful. | Thank you so much for the flowers, they are beautiful.
+runon | i cant make it on monday can we do wednesday instead | I can't make it on Monday. Can we do Wednesday instead?
+runon | my hands are bad today so this will be short how did the interview go | My hands are bad today, so this will be short. How did the interview go? | My hands are bad today so this will be short. How did the interview go?
+runon | the food was great the service was slow we will go back though | The food was great. The service was slow. We will go back though. | The food was great, the service was slow, we will go back though. | The food was great. The service was slow. We will go back, though. | The food was great, the service was slow. We will go back though.
+numbers | the total was 24.50 and i paid with a card | The total was 24.50, and I paid with a card. | The total was 24.50 and I paid with a card.
+numbers | see you at 3pm | See you at 3pm.
+numbers | the file is at www.example.com/form.pdf | The file is at www.example.com/form.pdf | The file is at www.example.com/form.pdf.
+numbers | email me at sam@example.com if you get stuck | Email me at sam@example.com if you get stuck.
+numbers | its 20 minutes away by car | It's 20 minutes away by car.
+partial | Hello sam. are you free later | Hello Sam. Are you free later? | Hello, Sam. Are you free later?
+partial | thanks, i got it! | Thanks, I got it!
+partial | i love it!! when can we go again? | I love it!! When can we go again?
+partial | ok... i will try again | Ok... I will try again.
+partial | hi maria,\nthe forms are ready to sign\nthanks | Hi Maria,\nThe forms are ready to sign.\nThanks | Hi Maria,\nThe forms are ready to sign.\nThanks.
+partial | running late 😊 | Running late 😊 | Running late. 😊
+correct | The bus was late again, so I walked home. | The bus was late again, so I walked home.
+correct | What time does the shop close? | What time does the shop close?
+correct | I don't think Emma's coming; she's not well. | I don't think Emma's coming; she's not well.
+correct | Dear Mr Jones,\nThank you for your letter of 3 May. | Dear Mr Jones,\nThank you for your letter of 3 May.
+correct | "I'll be there," she said. | "I'll be there," she said.
+correct | My iPhone won't talk to the PC. | My iPhone won't talk to the PC.
+correct | Wait... really?! | Wait... really?!
+correct | We need: bread, milk (semi-skimmed), and eggs. | We need: bread, milk (semi-skimmed), and eggs.
+correct | See https://example.com/a?b=1 for details. | See https://example.com/a?b=1 for details.
+correct | It was, frankly, a mess - but a fun one. | It was, frankly, a mess - but a fun one.
+correct | Dr. Lee said the U.S. trip is off. | Dr. Lee said the U.S. trip is off.
+correct | Yes. No. Maybe. | Yes. No. Maybe.

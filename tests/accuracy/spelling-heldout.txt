@@ -1,0 +1,16 @@
+# Spelling sentences (spelling switched on), held back until the engine was finished.
+spelling | the goverment sent me a form | The government sent me a form.
+spelling | i will probaly be late | I will probably be late.
+spelling | it happend becuase of the rain | It happened because of the rain.
+spelling | did you remeber your medicaiton | Did you remember your medication?
+spelling | that is a diffrent problem | That is a different problem.
+spelling | i am greatful for your help | I am grateful for your help.
+spelling | the calender is on the wall | The calendar is on the wall.
+spelling | we had a wierd dream | We had a weird dream.
+spelling | please adress it to me | Please address it to me.
+spelling | the wheelchiar needs a new tyre | The wheelchair needs a new tyre.
+keep | tbh idk what to say | Tbh, idk what to say. | Tbh idk what to say. | TBH, IDK what to say. | TBH idk what to say. | TBH IDK what to say. | TBH, idk what to say.
+keep | aoife sent me a pic of her pjs | Aoife sent me a pic of her pjs. | aoife sent me a pic of her pjs. | Aoife sent me a pic of her PJs.
+keep | my favourite programme is on tonight | My favourite programme is on tonight.
+keep | gotta charge my powerchair | Gotta charge my powerchair.
+keep | the hdmi lead goes in the back | The HDMI lead goes in the back. | The hdmi lead goes in the back.

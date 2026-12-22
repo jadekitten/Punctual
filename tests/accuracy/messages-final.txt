@@ -1,0 +1,31 @@
+# The final set: longer messages, written before the last engine changes were run and measured once at the end. GPL-3.0-or-later.
+relative | i ate the cake you left me and it was delicious | I ate the cake you left me, and it was delicious. | I ate the cake you left me and it was delicious.
+relative | the man we met yesterday called me | The man we met yesterday called me.
+relative | is this the song you were talking about | Is this the song you were talking about?
+relative | i still have the coat you bought me | I still have the coat you bought me.
+relative | the photos you took are brilliant can i share them | The photos you took are brilliant. Can I share them?
+relative | i loved the film you picked and i want to see it again | I loved the film you picked, and I want to see it again. | I loved the film you picked and I want to see it again.
+relative | everything he told us was true | Everything he told us was true.
+relative | here is the address they gave me | Here is the address they gave me.
+message | hi leah im running about ten minutes late the taxi hasnt turned up yet see you soon | Hi Leah, I'm running about ten minutes late. The taxi hasn't turned up yet. See you soon. | Hi, Leah. I'm running about ten minutes late. The taxi hasn't turned up yet. See you soon. | Hi Leah. I'm running about ten minutes late. The taxi hasn't turned up yet. See you soon. | Hi, Leah, I'm running about ten minutes late. The taxi hasn't turned up yet. See you soon.
+message | the doctor changed my tablets and i feel much better i might even come out on friday | The doctor changed my tablets, and I feel much better. I might even come out on Friday. | The doctor changed my tablets and I feel much better. I might even come out on Friday.
+message | could someone let me in please im at the side door and the bell isnt working | Could someone let me in, please? I'm at the side door, and the bell isn't working. | Could someone let me in please? I'm at the side door and the bell isn't working. | Could someone let me in, please? I'm at the side door and the bell isn't working. | Could someone let me in please? I'm at the side door, and the bell isn't working.
+message | i tried to book online but the website kept crashing can i book over the phone instead | I tried to book online, but the website kept crashing. Can I book over the phone instead? | I tried to book online but the website kept crashing. Can I book over the phone instead?
+message | mum said dinner is at seven dont forget to bring your brother | Mum said dinner is at seven. Don't forget to bring your brother.
+message | we got the keys today i cant believe its finally ours you have to come and visit | We got the keys today. I can't believe it's finally ours. You have to come and visit. | We got the keys today! I can't believe it's finally ours. You have to come and visit.
+message | the kids loved the present they havent stopped playing with it thank you so much | The kids loved the present. They haven't stopped playing with it. Thank you so much.
+message | are you still selling the table i can pay cash and pick it up tomorrow | Are you still selling the table? I can pay cash and pick it up tomorrow.
+message | i didnt sleep much last night my back was hurting so i will take it easy today | I didn't sleep much last night. My back was hurting, so I will take it easy today. | I didn't sleep much last night. My back was hurting so I will take it easy today.
+message | what time is the appointment and do i need to bring anything | What time is the appointment, and do I need to bring anything? | What time is the appointment and do I need to bring anything?
+message | the internet is down again i have called them twice and nobody can tell me why | The internet is down again. I have called them twice, and nobody can tell me why. | The internet is down again. I have called them twice and nobody can tell me why.
+message | congratulations on the new job when do you start | Congratulations on the new job. When do you start? | Congratulations on the new job! When do you start?
+message | i think we should cancel the weather looks awful and nobody can drive | I think we should cancel. The weather looks awful, and nobody can drive. | I think we should cancel. The weather looks awful and nobody can drive.
+message | thanks for asking im doing ok some days are harder than others how are you | Thanks for asking. I'm doing ok. Some days are harder than others. How are you? | Thanks for asking, I'm doing ok. Some days are harder than others. How are you?
+message | please can you leave the parcel by the back door i cant get to the front quickly | Please can you leave the parcel by the back door? I can't get to the front quickly. | Please can you leave the parcel by the back door. I can't get to the front quickly. | Please, can you leave the parcel by the back door? I can't get to the front quickly.
+message | i forgot to say happy birthday to noah on sunday can you give him a hug from me | I forgot to say happy birthday to Noah on Sunday. Can you give him a hug from me?
+message | it was so good to see you all we should do it more often | It was so good to see you all. We should do it more often. | It was so good to see you all, we should do it more often.
+message | is the pool warm enough my muscles get stiff if its cold | Is the pool warm enough? My muscles get stiff if it's cold.
+message | he finished school in july and starts college in september we are so proud | He finished school in July and starts college in September. We are so proud. | He finished school in July, and starts college in September. We are so proud.
+message | i have two tickets for the match do you want one | I have two tickets for the match. Do you want one?
+message | sorry about the typos im using voice typing and it keeps mishearing me | Sorry about the typos. I'm using voice typing, and it keeps mishearing me. | Sorry about the typos. I'm using voice typing and it keeps mishearing me. | Sorry about the typos, I'm using voice typing and it keeps mishearing me.
+message | the plants need water twice a week and the cat eats at six call me if anything goes wrong | The plants need water twice a week, and the cat eats at six. Call me if anything goes wrong. | The plants need water twice a week and the cat eats at six. Call me if anything goes wrong.

@@ -1,0 +1,16 @@
+# Longer messages and "the thing you gave me" sentences. Used while building (added after the first held-back run). GPL-3.0-or-later.
+relative | the soup you made was lovely and i had two bowls | The soup you made was lovely, and I had two bowls. | The soup you made was lovely and I had two bowls.
+relative | i wore the scarf you gave me and everyone liked it | I wore the scarf you gave me, and everyone liked it. | I wore the scarf you gave me and everyone liked it.
+relative | the person i spoke to was very kind | The person I spoke to was very kind.
+relative | did you get the email i sent you | Did you get the email I sent you?
+relative | i lost the ring he gave me and i am so upset | I lost the ring he gave me, and I am so upset. | I lost the ring he gave me and I am so upset.
+relative | i tried the recipe you sent me it was really good | I tried the recipe you sent me. It was really good. | I tried the recipe you sent me, it was really good.
+relative | that is the hotel we stayed in last summer | That is the hotel we stayed in last summer.
+relative | i read the letter she wrote and cried | I read the letter she wrote and cried. | I read the letter she wrote, and cried.
+message | hi can you order my repeat prescription please i have about four days left thank you | Hi, can you order my repeat prescription, please? I have about four days left. Thank you. | Hi, can you order my repeat prescription please? I have about four days left. Thank you. | Hi. Can you order my repeat prescription, please? I have about four days left. Thank you.
+message | the bus driver wouldnt put the ramp down so i had to wait for the next one im really fed up with it | The bus driver wouldn't put the ramp down, so I had to wait for the next one. I'm really fed up with it. | The bus driver wouldn't put the ramp down so I had to wait for the next one. I'm really fed up with it.
+message | i watched the game last night it was amazing did you see the last goal | I watched the game last night. It was amazing. Did you see the last goal? | I watched the game last night, it was amazing. Did you see the last goal?
+message | im sorry to hear about your dad he was always so kind to me let me know if there is anything i can do | I'm sorry to hear about your dad. He was always so kind to me. Let me know if there is anything I can do.
+message | do you want to come over on saturday we could get a pizza and watch something | Do you want to come over on Saturday? We could get a pizza and watch something.
+message | my new wheelchair is here its so much lighter than the old one i can lift it into the car myself | My new wheelchair is here. It's so much lighter than the old one. I can lift it into the car myself.
+message | i sent the form on tuesday but i havent heard back do i need to call them | I sent the form on Tuesday, but I haven't heard back. Do I need to call them? | I sent the form on Tuesday but I haven't heard back. Do I need to call them?

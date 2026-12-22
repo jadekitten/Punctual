@@ -1,0 +1,16 @@
+# Slips onto neighbouring keys (spelling switched on), written before the fix was run, and measured once after it.
+slip | please brinh my medicstion upstairs | Please bring my medication upstairs.
+slip | the docyor said it was fime | The doctor said it was fine.
+slip | did you fees the cat this mprning | Did you feed the cat this morning?
+slip | my sidter(ruby) is comung for lunch | My sister (Ruby) is coming for lunch.
+slip | i need a drimk of watee | I need a drink of water.
+slip | the televosion is too loid | The television is too loud.
+slip | can we wstch a fikm tonight | Can we watch a film tonight?
+slip | he dropped his phome in the bsth | He dropped his phone in the bath.
+slip | what tine is the appointmemt | What time is the appointment?
+slip | the weathwr is lovwly today | The weather is lovely today.
+slip | i left my jackrt at your housr | I left my jacket at your house.
+slip | could you opem the windiw please | Could you open the window please? | Could you open the window, please?
+slip | that was the besr cake ever | That was the best cake ever.
+slip | my gramdma is feeling bettwr | My grandma is feeling better.
+slip | the hospotal rang about the resilts | The hospital rang about the results.
