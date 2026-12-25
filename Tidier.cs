@@ -31,10 +31,14 @@ namespace Punctual
         public bool EndStop { get; set; } = true;
         /// <summary>This person never writes "u" for "you": it's a slip for "I", the key next to it.</summary>
         public bool UMeansI { get; set; }
+        /// <summary>Three or more of a letter in a row mean the key stuck or was held: "arooooound" is "around".</summary>
+        public bool StuckKeys { get; set; }
         /// <summary>Words to keep exactly like this: names, slang, anything.</summary>
         public IReadOnlyCollection<string> MyWords { get; set; } = Array.Empty<string>();
         /// <summary>What the person chose for words Punctual wasn't sure of: as typed (lower case), then the choice.</summary>
         public IReadOnlyDictionary<string, string> Picks { get; set; } = new Dictionary<string, string>();
+        /// <summary>The person's own slips, from examples they gave. Empty unless they switched learning on.</summary>
+        public IReadOnlyCollection<Slipped> Learned { get; set; } = Array.Empty<Slipped>();
     }
 
     /// <summary>A word that could be several others, so it was left as typed and the person is asked.</summary>
@@ -89,6 +93,7 @@ namespace Punctual
             public string Low;                                            // lower case, straight apostrophes
             public bool Initials;                                         // reads like initials (NHS), so its spelling is left alone
         public bool LeadGone;                                         // the mark in front was a slip for a letter
+        public bool Surname;                                         // unknown, and straight after a first name
         public bool Asked;                                           // a likely slip the person is asked about, so not taken for a name
         public bool Start;                                            // first word of a sentence
         }
@@ -99,13 +104,66 @@ namespace Punctual
         static readonly Regex Bracket = new Regex(@"^([^\w]*[\p{L}'’-]{2,})(\([\p{L}'’-]{3,}\)?[.,!?;:]*)$");
         const string Enders = ".!?…。？！";
 
-        public TidyResult Tidy(string text, TidyOptions opt)
+        readonly object _one = new object();
+
+        /// <summary>
+        /// False when this seems to be another language: words of one, or hardly anything that's English or a slip or so from it.
+        /// Slips don't count against it, since "sp far sp npt wotking" is English too. (Without a spell checker nobody can tell, so it's true.)
+        /// </summary>
+        public bool LooksEnglish(string text, IEnumerable<string> mine)
+        {
+            if (!_speller.Available) return true;
+            lock (_one)
+                try
+                {
+                    var own = new HashSet<string>(mine.Select(Norm));
+                    var w = text.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(x => Norm(x).Trim('.', ',', '?', '!', '\'', '"', '(', ')')).Where(x => x.Any(char.IsLetter)).ToList();
+                    if (w.Count == 0) return true;
+                    int foreign = w.Where(x => !own.Contains(x) && (Words.Foreign.Contains(x) || x.Any(c => c > 127 && char.IsLetter(c)) && !_speller.Knows(x))).Distinct().Count();
+                    int known = w.Where(x => !Words.Foreign.Contains(x) && (own.Contains(x) || Words.Contractions.ContainsKey(x) || Words.Casual.Contains(x) || _speller.Knows(x))).Distinct().Count();
+                    // One may be a slip ("te" for "the"), but not if there's nothing else to go on.
+                    if (foreign > 0 && (known <= 1 || foreign >= 2 && foreign * 2 >= known)) return false;
+                    int yes = w.Count(x => own.Contains(x) || Words.Contractions.ContainsKey(x) || Words.Casual.Contains(x) || _speller.Knows(x) || NearEnglish(x));
+                    return yes * 2 >= w.Count;
+                }
+                finally { _speller.Forget(); }
+        }
+
+        /// <summary>One slip from an everyday word, or with a mark, a figure or a stuck key in it.</summary>
+        bool NearEnglish(string s)
+        {
+            if (s.Length < 2 || s.Length > 40) return false;
+            if (Run.IsMatch(s) || s.Skip(1).Take(s.Length - 2).Any(c => c is ';' or '[' or ',')) return true;
+            bool Usual(string x) => Rarity(x) < Rare && _speller.Knows(x);
+            if (NextDoor(s).Any(Usual) || s.Length >= 3 && OneMissing(s).Any(Usual)) return true;
+            if (s.Length < 4) return false;
+            for (int i = 0; i < s.Length; i++)
+                if (Usual(s.Remove(i, 1)) || i > 0 && Usual(s.Substring(0, i - 1) + s[i] + s[i - 1] + s.Substring(i + 1))) return true;
+            return _speller.Suggest(s).Any(x => Plausible(s, Norm(x)));
+        }
+
+        /// <summary>On while a paragraph is being typed: keeps what was looked up for it in memory. Off forgets it.</summary>
+        public void Keep(bool on) { lock (_one) _speller.Keep(on); }
+
+        IReadOnlyCollection<Slipped> _taught; Habits _taughtHabits;
+        Dictionary<string, string> _exact;                                 // this person's slips, as taught, while a text is being tidied
+        [ThreadStatic] static Habits _habits;                              // …and what they have in common
+
+        public TidyResult Tidy(string text, TidyOptions opt) { lock (_one) return TidyOne(text, opt); }
+
+        TidyResult TidyOne(string text, TidyOptions opt)
         {
             text ??= "";
             TidyResult Same() => new TidyResult { Original = text, Text = text, Pieces = new[] { new Piece(text, ChangeKind.None, text) } };
             if (string.IsNullOrWhiteSpace(text) || text.Length > MaxLength) return Same();
             try
             {
+                if (opt.Spelling && opt.Learned.Count > 0)
+                {
+                    if (!ReferenceEquals(_taught, opt.Learned)) { _taught = opt.Learned; _taughtHabits = new Habits(_taught); }
+                    _habits = _taughtHabits.Any ? _taughtHabits : null;
+                    _exact = _taught.GroupBy(x => x.Typed).ToDictionary(g => g.Key, g => g.Last().Meant);
+                }
                 var mine = new Dictionary<string, string>(StringComparer.Ordinal);
                 foreach (var w in opt.MyWords ?? Array.Empty<string>()) if (!string.IsNullOrWhiteSpace(w)) mine[Norm(w.Trim())] = w.Trim();
                 char apostrophe = text.Contains('’') && !text.Contains('\'') ? '’' : '\'';
@@ -130,7 +188,7 @@ namespace Punctual
                 var r = new TidyResult { Original = text, Text = string.Concat(pieces.Select(p => p.Text)), Pieces = pieces, Unsure = unsure };
                 return Check(r) ? r : Same();
             }
-            finally { _speller.Forget(); }
+            finally { _speller.Forget(); _habits = null; _exact = null; }
         }
 
         struct LineInfo { public bool First, Last, Only, List, AfterSignOff; }
@@ -158,6 +216,7 @@ namespace Punctual
 
             var toks = Split(line, out string tail);
             var words = toks.Where(t => t.Word).ToList();
+            if (opt.StuckKeys) foreach (var t in words) Stuck(t, mine, opt, unsure);
             if (opt.UMeansI) for (int i = 0; i < words.Count; i++) UIsI(words, i);
             for (int i = 0; i < words.Count; i++) Apostrophe(words, i, apostrophe);
             if (opt.Spelling && words.Any(t => !_speller.Knows(t.Low)))
@@ -372,6 +431,8 @@ namespace Punctual
                     if (m == Mark.None) continue;
                 }
 
+                // "Testing new, punctual replace": never a comma between "my" or "the" and what it belongs to, nor after "new" unless it ends a thought.
+                if (m == Mark.Comma && (Words.NeverCommaAfter.Contains(t.Low) || t.Low == "new" && i > from && !Words.BeforeNewAlone.Contains(w[i - 1].Low))) continue;
                 // Two whole sentences joined by a comma ("the parcel came today, it was small"): split them if the model nearly did.
                 if (m == Mark.Comma && i - from >= 2 && left >= 2 && Words.ClauseStarts.Contains(w[i + 1].Low) && !Words.Subordinators.Contains(w[from].Low)
                     && !Words.LeadIns.Contains(w[from].Low) && h[i].Marks[(int)Mark.Comma] - Math.Max(h[i].Marks[(int)Mark.Period], h[i].Marks[(int)Mark.Question]) < SplitMargin)
@@ -379,7 +440,11 @@ namespace Punctual
 
                 // "Email me if you get stuck", "idk what you mean": no comma before the joining word.
                 if (m == Mark.Comma && !Words.Subordinators.Contains(w[from].Low) && w[i + 1].Low is "if" or "when" or "because" or "that" or "what" or "until" && t.Low is not ("yes" or "no" or "ok" or "sorry")) continue;
+                // "Download them all and merge them": one person doing two things, so no comma. Lists keep theirs.
+                if (m == Mark.Comma && left >= 3 && w[i + 1].Low is "and" && At(w, i + 3, n - 1) is "it" or "them" && !Words.Subjects.Contains(At(w, i + 2, n - 1)) && !At(w, i + 2, n - 1).Contains('\'')
+                    && !Enumerable.Range(from, i - from).Any(k => w[k].Added == "," || w[k].Trail.Contains(','))) continue;
                 if (m == Mark.Comma) { t.Added = ","; continue; }
+                if (m == Mark.Period && OnlyAnOpening(w, from, i)) { t.Added = ","; continue; }
                 bool q = Asks(w, from, i, h[i].Marks[(int)Mark.Question] - h[i].Marks[(int)Mark.Period]);
                 t.Added = q ? "?" : ".";
                 w[i + 1].Start = true;
@@ -401,6 +466,23 @@ namespace Punctual
             if (link) return;      // a mark on the end can break a link
             if (ask) end.Added = "?";
             else if (opt.EndStop && !(from == n - 1 && n == 1 && Words.Casual.Contains(end.Low) && end.Core.Length <= 2)) end.Added = ".";
+        }
+
+        /// <summary>"After finding out they aren't as bad as I had feared": it only leads up to a sentence, so it can't end like one.</summary>
+        static bool OnlyAnOpening(List<Tok> w, int from, int i)
+        {
+            int k = SkipLeadIns(w, from, i);
+            if (!(At(w, k, i) is "after" or "before" or "since" or "while" or "by" or "without" or "instead") || i - k < 2) return false;
+            if (At(w, k, i) == "instead" && At(w, k + 1, i) == "of") k++;
+            string doing = At(w, k + 1, i);
+            if (doing.Length < 5 || !doing.EndsWith("ing") || doing is "thing" or "bring" or "string" or "spring" or "during" or "being" or "morning" or "evening" or "nothing" or "something" or "everything" or "anything") return false;
+            for (int j = k + 2; j <= i; j++)
+            {
+                if (j < i && (w[j].Trail.Length > 0 || w[j].Added.Length > 0)) return false;
+                // "after eating dinner we left": there's the sentence already.
+                if (At(w, j, i) is "i" or "we" or "he" or "she" or "they" or "it" or "you" or "i'm" or "we're" or "it's" && !(At(w, j - 1, i) is "as" or "that" or "than" or "because" or "which" or "when" or "if" or "what" or "how" or "who" or "where" or "why" or "whether" or "of" or "for" or "to" or "with" or "about" or "on" or "in")) return false;
+            }
+            return true;
         }
 
         /// <summary>True for "the book | you lent me …": a named thing, then who did what to whom, and nothing more after it.</summary>
@@ -501,11 +583,18 @@ namespace Punctual
                 return;
             }
             if (low.EndsWith("'s") && mine.TryGetValue(low.Substring(0, low.Length - 2), out own)) { Set(own + cur.Substring(cur.Length - 2)); return; }
+            // "Lol, After that": the sentence began with "Lol", so this isn't its first word. Never in a title ("Oh, The Places").
+            if (i > 0 && !t.Start && !t.Fixed && Words.SmallAfterLeadIn.Contains(low) && cur.Length > 1 && char.IsUpper(cur[0]) && !cur.Skip(1).Any(char.IsUpper)
+                && Words.Chuckles.Contains(w[i - 1].Low) && (w[i - 1].Trail == "," || w[i - 1].Trail.Length == 0 && w[i - 1].Added is "" or ",") && (i == 1 || EndsSentence(w[i - 2]) || w[i - 2].Added is "." or "?")
+                && i + 1 < w.Count && !(w[i + 1].Core.Any(char.IsUpper) && w[i + 1].Low is not ("i" or "i'm" or "i've" or "i'll" or "i'd")))
+            { Set(low.Replace('\'', cur.Contains('’') ? '’' : '\'')); return; }
             if (t.Fixed || cur.Any(char.IsUpper)) return;           // iPhone, NASA, 3pm, links: as typed
 
+            if (low is "mrs" or "dr" || low == "mr" && i + 1 < w.Count && (IsMr(w, i) || !Words.AfterMe.Contains(w[i + 1].Low))) { Set(CapFirst(cur)); return; }
             if (low is "i" or "i'm" or "i'll" or "i've" or "i'd") { Set(CapFirst(cur)); return; }
             if (Words.DaysAndMonths.Contains(low) || low.EndsWith("'s") && Words.DaysAndMonths.Contains(low.Substring(0, low.Length - 2))) { Set(CapFirst(cur)); return; }
 
+            if (t.Surname && h.Case != Caps.Lower) { Set(CapFirst(cur)); return; }
             if (Words.Initials.TryGetValue(low, out var initials)) { Set(initials); return; }
 
             if (Words.Names.Contains(low) || low.EndsWith("'s") && Words.Names.Contains(low.Substring(0, low.Length - 2))) { Set(CapFirst(cur)); return; }
@@ -579,9 +668,102 @@ namespace Punctual
 
         // ------------------------------------------------------------------ Spelling
 
+        static readonly Regex Run = new Regex(@"(.)\1{2,}", RegexOptions.IgnoreCase);
+
+        /// <summary>Shortens runs of three or more of the same letter to one or two, whichever makes a word. If neither does, the word is left.</summary>
+        void Stuck(Tok t, Dictionary<string, string> mine, TidyOptions opt, List<Unsure> unsure)
+        {
+            // "www", "mmm" and "xxx" are left, and so are words in capitals or with capitals inside.
+            if (t.Fixed || t.NewCore != null || !_speller.Available || !t.Core.All(char.IsLetter) || !Run.IsMatch(t.Low)
+                || t.Low.All(c => c == t.Low[0]) || t.Core.Skip(1).Any(char.IsUpper) || mine.ContainsKey(t.Low)) return;
+            var forms = new List<string> { "" };
+            int at = 0;
+            foreach (Match m in Run.Matches(t.Low))
+            {
+                string before = t.Low.Substring(at, m.Index - at), c = m.Groups[1].Value;
+                forms = forms.SelectMany(f => new[] { f + before + c, f + before + c + c }).Take(32).ToList();
+                at = m.Index + m.Length;
+            }
+            forms = forms.Select(f => f + t.Low.Substring(at)).ToList();
+            string Real(string x) => mine.TryGetValue(x, out var own) ? own : _speller.Knows(x) ? x : Words.Contractions.TryGetValue(x, out var c) ? c : Words.Casual.Contains(x) ? x : _speller.Knows(CapFirst(x)) ? CapFirst(x) : null;
+            float Cost(string x) => mine.ContainsKey(Norm(x)) ? 0 : Words.Contractions.ContainsValue(x) ? 5 : Rarity(Norm(x)) + (char.IsUpper(x[0]) ? 2 : 0);
+            var real = forms.Select(Real).Where(x => x != null).Distinct().OrderBy(Cost).ToList();
+            string fix;
+            if (opt.Picks.TryGetValue(t.Low, out var picked)) fix = picked;
+            else if (real.Count == 0) return;
+            else if (real.FirstOrDefault(Words.PlainlyTwo.Contains) is string two) fix = two;
+            else if (Words.Casual.Contains(real[0])) return;      // "hmmmm"
+            // "tooo" could be "to" or "too".
+            else if (real.Count > 1 && (real.Any(Words.OneOrTwo.Contains) || Cost(real[1]) < Common && Cost(real[1]) - Cost(real[0]) < 1)) { Ask(t, unsure, real.Take(3).ToList()); return; }
+            else fix = real[0];
+            t.NewCore = char.IsUpper(t.Core[0]) ? CapFirst(fix) : fix;
+            t.Low = Norm(fix);
+            t.CoreKind = ChangeKind.Spelling;
+        }
+
+        /// <summary>The keys around the letters, and the letters they're next to.</summary>
+        static readonly Dictionary<char, string> Edges = new() { [';'] = "lp'", [','] = "m", ['['] = "p", ['-'] = "p", ['0'] = "op", ['9'] = "io", ['8'] = "ui", ['7'] = "yu", ['6'] = "ty", ['5'] = "rt", ['4'] = "er", ['3'] = "we", ['2'] = "qw" };
+
+        /// <summary>
+        /// "rep;ace" is "replace", "don;t" is "don't" and "schoo;" is "school": the finger landed on a mark or figure beside the letter.
+        /// Real punctuation ("yes;no", "big,red") stays. True if the word has been dealt with.
+        /// </summary>
+        bool EdgeKey(List<Tok> w, int i, Dictionary<string, string> mine, TidyOptions opt, List<Unsure> unsure)
+        {
+            var t = w[i];
+            if (t.NewCore != null || !_speller.Available || t.AddSpace.Length > 0) return false;
+            bool lead = t.Lead is ";" or "[" or "," or ";;" && (t.Space.Length > 0 || i == 0) && t.Trail != "]", trail = !lead && t.Trail is ";" or "[" or "," or ";;";
+            string typed = t.Core;
+            if (t.Core.Count(c => !char.IsLetter(c)) == 1 || t.Core.Contains(";;") && t.Core.Count(c => !char.IsLetter(c)) == 2) { lead = trail = false; }
+            else if (!t.Core.All(char.IsLetter)) return false;
+            else if (lead) typed = t.Lead + t.Core;
+            else if (trail) typed = t.Core + t.Trail;
+            else return false;
+            int at = typed.Select((c, k) => (c, k)).First(x => !char.IsLetter(x.c)).k;
+            char edge = typed[at];
+            if (!Edges.TryGetValue(edge, out string keys)) return false;
+            // A capital in the middle of a sentence, or inside the word, is probably a name or a code.
+            if (typed.Skip(1).Any(char.IsUpper) || char.IsUpper(typed[0]) && i > 0 && !EndsSentence(w[i - 1])) return false;
+            string s = Norm(typed), a = s.Substring(0, at), b = s.Substring(at + 1).TrimStart(';');
+            bool twice = s.Length > a.Length + b.Length + 1;             // "rea;;y"
+            if (mine.ContainsKey(s) || mine.ContainsKey(a) && b.Length == 0 || mine.ContainsKey(b) && a.Length == 0) return false;
+            // Figures: only inside a longer word ("rememb3r"), not "mp3", "bus7" or "4x4".
+            if (char.IsDigit(edge) && (s.Length < 4 || b.Length == 0)) return false;
+            bool Usual(string x) => x.Length > 0 && (x is "a" or "i" || x.Length > 1 && Rarity(x) < Listed && _speller.Knows(x));
+            bool Real(string x) => x is "a" or "i" || x.Length > 1 && (_speller.Knows(x) || _speller.Knows(CapFirst(x)) || Words.Casual.Contains(x) || Words.Contractions.ContainsKey(x));
+
+            var found = new List<string>();
+            foreach (char k in keys)
+            {
+                string x = a + k + (twice ? k.ToString() : "") + b;
+                if (k == '\'') { if (!twice && Words.EdgeContractions.Contains(x)) found.Insert(0, x[0] == 'i' && x[1] == '\'' ? "I" + x.Substring(1) : x); else if (a.Length > 0 && b.Length > 0 && Words.Contractions.TryGetValue(a + b, out var c) && Norm(c) == x) found.Insert(0, c); }
+                else if (x.Length > 1 && _speller.Knows(x) && (Rarity(x) < Rare || a.Length > 0 && b.Length > 0 && !char.IsDigit(edge) && edge != '-' && !(Real(a) && Real(b)))) found.Add(x);
+            }
+            if (opt.Picks.TryGetValue(s, out var picked)) found = new List<string> { picked };
+            else if (found.Count == 0) return false;
+            else if (!char.IsDigit(edge) && !found[0].Contains('\''))
+            {
+                // A mark at one end is a mark, unless what's left isn't a word. "[lease" has no closing bracket, so it may be "please".
+                if (a.Length == 0 && Real(b) && !(b.Length > 2 && edge != ',' && found.Min(Rarity) < Rarity(b) - (edge == '[' ? 0 : 1.5f)) || b.Length == 0 && Real(a)) return false;
+                // "yes;no", "big,red", "well-known".
+                if (a.Length > 0 && b.Length > 0 && (edge == '-' ? Real(a) && Real(b) : Usual(a) && Usual(b))) return false;
+            }
+            found = found.OrderBy(x => x.Contains('\'') ? 0 : Rarity(x)).ToList();
+            bool ask = found.Count > 1 && !found[0].Contains('\'') && Rarity(found[1]) - Rarity(found[0]) < 1.5f;
+            if (ask) { Ask(t, unsure, found); if (unsure.Count > 0 && unsure[^1].Typed == t.Low && t.Low != s) unsure[^1] = new Unsure(s, found); return true; }
+            t.Core = typed; t.Lead = lead ? "" : t.Lead; t.Trail = trail ? "" : t.Trail;
+            t.Fixed = false;
+            t.NewCore = char.IsUpper(typed[0]) ? CapFirst(found[0]) : found[0];
+            t.Low = Norm(t.NewCore);
+            t.CoreKind = ChangeKind.Spelling;
+            return true;
+        }
+
         void Spell(List<Tok> w, int i, Dictionary<string, string> mine, TidyOptions opt, List<Unsure> unsure)
         {
             var t = w[i];
+            if (t.Asked) return;                                           // a stuck key, and the person is being asked
+            if (EdgeKey(w, i, mine, opt, unsure)) return;
             if (t.Fixed || t.NewCore != null || t.Core.Length < 2 || !_speller.Available) return;
             string after = i + 1 < w.Count && t.Trail.Length == 0 ? w[i + 1].Low : "";
             if (t.Low == "it's" && after == "own" && !(i + 2 < w.Count && w[i + 2].Low is "brand" or "label" or "goal"))
@@ -608,21 +790,49 @@ namespace Punctual
             if (t.Core.Skip(1).Any(char.IsUpper) || !t.Core.All(c => char.IsLetter(c) || c is '\'' or '’')) return;
             if (char.IsUpper(t.Core[0]) && i > 0 && !EndsSentence(w[i - 1])) return;       // a capital in the middle: probably a name
             string s = t.Low;
-            if (mine.ContainsKey(s) || Words.Initials.ContainsKey(s) || t.Initials && !opt.Picks.ContainsKey(s) || Words.Names.Contains(s)) return;
+            if (mine.ContainsKey(s) || Words.Initials.ContainsKey(s) && _exact?.ContainsKey(s) != true || t.Initials && !opt.Picks.ContainsKey(s) && _exact?.ContainsKey(s) != true || Words.Names.Contains(s)) return;
+            // Taught by the person. A real, everyday word may be meant as it is ("form", "from"), so then they're asked.
+            if (_exact != null && !opt.Picks.ContainsKey(s) && _exact.TryGetValue(s, out var taught))
+            {
+                if (Words.Everyday.Contains(s) || Words.Casual.Contains(s) || Rarity(s) < Listed && _speller.Knows(s)) { Ask(t, unsure, new[] { taught }, true); return; }
+                t.NewCore = char.IsUpper(t.Core[0]) ? CapFirst(taught) : taught;
+                t.CoreKind = ChangeKind.Spelling;
+                return;
+            }
             // "u" is next to "i", so "u'll" can be either.
             if (s is "u'll" or "u've" or "u'd" && !opt.Picks.ContainsKey(s) && w.Skip(i + 1).Take(2).Any(x => x.Low is "you" or "u")) { Ask(t, unsure, new[] { "I" + s.Substring(1), "yo" + s }); return; }
             // "no and np": after these it's more likely "no" than "no problem".
             if (s == "np" && i > 0 && w[i - 1].Low is "and" or "or" && w[i - 1].Trail.Length == 0 && !opt.Picks.ContainsKey(s)) { Ask(t, unsure, new[] { "no" }, true); return; }
             if (Words.Casual.Contains(s) && !opt.Picks.ContainsKey(s)) return;
+            if (s is "mrs" or "dr" && !opt.Picks.ContainsKey(s)) return;
+            // R is next to E: "please tell mr about it" is "me", and "mr smith" is Mr Smith. With a dot after it, it's a title.
+            if (s == "mr" && !opt.Picks.ContainsKey(s))
+            {
+                bool dotted = t.Trail.StartsWith('.') && i + 1 < w.Count, last = i + 1 == w.Count || t.Trail.Length > 0;
+                string prev = i > 0 && w[i - 1].Trail.Length == 0 ? w[i - 1].Low : "";
+                if (IsMr(w, i)) return;
+                if (!dotted && prev.Length > 0 && (last ? Words.BeforeMe.Contains(prev) : Words.AfterMe.Contains(after))) { t.NewCore = "me"; t.CoreKind = ChangeKind.Spelling; return; }
+            }
             string fix = null;
             if (opt.Picks.TryGetValue(s, out var picked)) fix = picked;
             else if (s == "im" && i > 0 && ImIsIn(w[i - 1].Low, after)) fix = "in";
             else if (s == "om" && after.Length > 0) fix = "on";
-            else if (s == "tp" && after.Length > 0) fix = "to";      // Windows takes it for a word
+            else if (s is "tp" or "sp" or "og" or "pf" && (after.Length > 0 || i > 0)) fix = s switch { "tp" => "to", "sp" => "so", _ => "of" };
+            else if (s is "rge" or "yge" or "fge" or "gge" or "rje" or "yje" or "fje" or "gje") fix = "the";      // the hand one key over: no word is anywhere near as likely
+            else if (s == "aks") fix = "ask";      // Windows takes them for words
+            else if (s == "ot" && after is "was" or "is" or "has" or "will" or "would" or "should" or "works" or "looks" or "seems") { Ask(t, unsure, new[] { "it" }, true); return; }   // or occupational therapy
+            else if (s.StartsWith("punct") && s.EndsWith("s") && Slip(s, "punctuals") <= 1) fix = "Punctual's";      // this app's own name
             else if (Words.SplitWords.TryGetValue(s, out var two)) fix = two;
             else
             {
-                if (_speller.Knows(s) || _speller.Knows(CapFirst(s)))      // right, or right with a capital: a name
+                // "wass" is a surname, but typed small it's "was" with a key held a moment too long.
+                if (s.Length >= 4 && !_speller.Knows(s) && _speller.Knows(CapFirst(s)) && !(i > 0 && Words.BeforeName.Contains(w[i - 1].Low))
+                    && Enumerable.Range(1, s.Length - 1).Where(k => s[k] == s[k - 1]).Select(k => s.Remove(k, 1)).FirstOrDefault(x => Rarity(x) < 7 && _speller.Knows(x)) is string once) fix = once;
+                // "last minth": Windows knows a Minth, but after "last" or "the", typed small, it's "month" with a finger one key over.
+                else if (s.Length >= 5 && Rarity(s) >= Rare && !Words.Everyday.Contains(s) && !_speller.Knows(s) && _speller.Knows(CapFirst(s)) && char.IsLower(t.Core[0])
+                    && i > 0 && w[i - 1].Trail.Length == 0 && Words.BeforeThing.Contains(w[i - 1].NewCore != null ? Norm(w[i - 1].NewCore) : w[i - 1].Low)
+                    && NextDoor(s).Where(x => Rarity(x) < 9.6f && _speller.Knows(x)).Distinct().Take(2).ToList() is { Count: 1 } thing) fix = thing[0];
+                else if (_speller.Knows(s) || _speller.Knows(CapFirst(s)))      // right, or right with a capital: a name
                 {
                     if (s is "sill" or "sills" && i > 0 && w[i - 1].Low is "window" or "door" or "the" or "a") return;
                     // A rare word one key away from a very common one ("dine", "done"), or a letter short of one ("sill", "still"), is left, but asked about.
@@ -640,7 +850,8 @@ namespace Punctual
                     return;
                 }
                 // One of the person's own words, nearly right.
-                if (s.Length == 2)
+                if (fix != null) { }
+                else if (s.Length == 2)
                 {
                     // "tp" can only be "to". If there's more than one likely word, ask.
                     var small = NextDoor(s).Where(Words.Small.Contains).Concat(OneMissing(s).Where(x => Rarity(x) < 7.5f && _speller.Knows(x))).OrderBy(Rarity).ToList();
@@ -650,7 +861,7 @@ namespace Punctual
                     return;
                 }
                 // "diesnt" is "doesn't" with a slip in it and no apostrophe.
-                if (s.Length >= 5) fix = Words.Contractions.Where(c => c.Key.Length == s.Length && Slip(s, c.Key) <= 0.5).OrderBy(c => Slip(s, c.Key)).Select(c => c.Value).FirstOrDefault();
+                if (fix == null && s.Length >= 5) fix = Words.Contractions.Where(c => c.Key.Length == s.Length && Slip(s, c.Key) <= 0.5).OrderBy(c => Slip(s, c.Key)).Select(c => c.Value).FirstOrDefault();
                 if (fix == null && s.Length >= 4) fix = mine.Keys.Where(k => k.Length >= 4 && Slip(s, k) <= 1).OrderBy(k => Slip(s, k)).Select(k => mine[k]).FirstOrDefault();
                 if (fix == null)
                 {
@@ -665,7 +876,14 @@ namespace Punctual
                         else if (other.Count > 0) { Ask(t, unsure, other.Prepend(split).ToList()); return; }
                         fix = split;
                     }
-                    fix ??= Sure(s) ?? Closest(s, all, unsure, out t.Asked);
+                    fix ??= (Sure(s) is string sure && Rarity(Norm(sure)) < Rare && !LikelierByHabit(s, Norm(sure)) ? sure : null) ?? Closest(s, all, unsure, out t.Asked);
+                    // "sarah wilkie": after a first name, an unknown word is a surname, not a slip for "walkie". A slip for an everyday word is still put right.
+                    if (AfterFirstName(w, i) && !(s.EndsWith("ed") || s.EndsWith("ing") || s.EndsWith("ly") || s.EndsWith("s")) && (fix == null || Rarity(Norm(fix)) >= Listed && !Words.AfterAName.Contains(Norm(fix))))
+                    {
+                        if (fix != null) Ask(t, unsure, new[] { fix }, true);
+                        t.Asked = false; t.Surname = true;
+                        return;
+                    }
                     // Nothing likely, or only a rare name ("akibe": Akiba?). Offer everyday words up to three slips away, and don't assume.
                     bool rareName = fix != null && char.IsUpper(fix[0]) && !_speller.Knows(fix.ToLowerInvariant()) && Rarity(Norm(fix)) >= Rare && !Words.DaysAndMonths.Contains(Norm(fix));
                     if (!t.Asked && (fix == null || rareName && s.Length >= 5))
@@ -683,6 +901,23 @@ namespace Punctual
             t.CoreKind = ChangeKind.Spelling;
         }
 
+        /// <summary>"mr smith", "mr and mrs jones".</summary>
+        /// <summary>The word before is a first name ("andrew", "Sarah"), with nothing in between.</summary>
+        bool AfterFirstName(List<Tok> w, int i)
+        {
+            if (i == 0 || w[i - 1].Trail.Length > 0 || w[i - 1].NewCore != null && w[i - 1].CoreKind == ChangeKind.Spelling) return false;
+            string p = w[i - 1].Low;
+            if (p.Length < 3 || !p.All(char.IsLetter) || Words.DaysAndMonths.Contains(p) || Words.Initials.ContainsKey(p)) return false;
+            return Words.Names.Contains(p) || !_speller.Knows(p) && _speller.Knows(CapFirst(p));
+        }
+
+        bool IsMr(List<Tok> w, int i)
+        {
+            if (i + 1 >= w.Count || w[i].Trail.Trim('.').Length > 0) return false;
+            string n = w[i + 1].Low;
+            return n is "and" or "or" ? i + 2 < w.Count && w[i + 2].Low is "mrs" or "ms" or "miss" : char.IsUpper(w[i + 1].Core[0]) || !Words.AfterMe.Contains(n) && !_speller.Knows(n) && _speller.Knows(CapFirst(n));
+        }
+
         const float Rare = 12, Common = 8.8f, Listed = 10.4f;
 
         /// <summary>How rare a word is. Everyday words the model doesn't list ("soup", "doc") count as fairly common.</summary>
@@ -696,7 +931,7 @@ namespace Punctual
 
         /// <summary>Short, unknown, and not a slip or two from an everyday word.</summary>
         bool MaybeInitials(string s) => s.Length is >= 3 and <= 5 && s.All(char.IsLetter) && !_speller.Knows(s) && !_speller.Knows(CapFirst(s))
-            && !NextDoor(s).Any(x => (s.Length == 3 || Rarity(x) < Rare) && _speller.Knows(x)) && TwoSlips(s) == null && MissingSpace(s) == null && !(s.Length == 3 && NextDoor(s).SelectMany(NextDoor).Any(x => Rarity(x) < 5));
+            && !NextDoor(s).Any(x => (s.Length == 3 || Rarity(x) < Rare) && _speller.Knows(x)) && TwoSlips(s) == null && MissingSpace(s) == null && !(s.Length == 3 && NextDoor(s).SelectMany(NextDoor).Any(x => Rarity(x) < 5 || x[0] == s[0] && Rarity(x) < 6));
 
         /// <summary>"inthe" is "in the": a little word and an everyday word (or initials) that have run together.</summary>
         string MissingSpace(string s)
@@ -722,7 +957,7 @@ namespace Punctual
         static int Slips(string s, string x)
         {
             int n = 0;
-            for (int i = 0; i < s.Length; i++) if (s[i] != x[i]) { if (!Touching(s[i], x[i])) return 99; n++; }
+            for (int i = 0; i < s.Length; i++) if (s[i] != x[i]) { if (!Near(s[i], x[i])) return 99; n++; }
             return n;
         }
 
@@ -737,14 +972,24 @@ namespace Punctual
         /// <summary>An unknown word that's one small slip from a common one.</summary>
         bool CommonSlip(string s) => s.Length >= 5 && _speller.Available && !_speller.Knows(CapFirst(s)) && (NextDoor(s).Any(x => Rarity(x) < Rare && _speller.Knows(x)) || TwoSlips(s) != null || MissingSpace(s) != null);
 
-        string Sure(string s) => _speller.Sure(s) is string x && Plausible(s, Norm(x)) ? x : null;
+        /// <summary>Going by this person's own habits, another everyday word is likelier than the one Windows is sure of.</summary>
+        bool LikelierByHabit(string s, string sure)
+        {
+            if (_habits == null) return false;
+            double Cost(string x) => Slip(s, x) + (x[0] == s[0] ? 0 : 0.05) + 0.07 * Rarity(x);
+            double best = Cost(sure) - 0.08;
+            return NextDoor(s).Concat(OftenMissing(s)).Any(x => Rarity(x) < Rare && Cost(x) < best && _speller.Knows(x));
+        }
+
+        string Sure(string s) => _speller.Sure(s) is string x && Plausible(s, Norm(x)) && !(Norm(x).EndsWith("'s") && Rarity(Norm(x)[..^2]) >= Rare) ? x : null;
 
         bool Plausible(string s, string l)
         {
             if (l.Any(c => !char.IsLetter(c) && c != '\'')) return false;
             int d = Distance(s, l);
             bool sameLetters = string.Concat(s.OrderBy(c => c)) == string.Concat(l.OrderBy(c => c));
-            if (l[0] != s[0] && !sameLetters && !(d == 1 && l.Length == s.Length && Touching(s[0], l[0]))) return false;
+            bool missesFirst = _habits != null && d == 1 && l.Length == s.Length + 1 && l.EndsWith(s, StringComparison.Ordinal) && _habits.OftenMissing.Contains(l[0]);
+            if (l[0] != s[0] && !sameLetters && !missesFirst && !(d == 1 && l.Length == s.Length && Near(s[0], l[0]))) return false;
             return d <= (s.Length >= 7 ? 2 : 1) || sameLetters && d <= 3;
         }
 
@@ -755,14 +1000,32 @@ namespace Punctual
         string Closest(string s, IReadOnlyList<string> all, List<Unsure> unsure, out bool asked)
         {
             asked = false;
+            if (s == "evry") return "every";      // otherwise "very", two swapped letters, looks closer
             // Windows doesn't always think of the key next door, so those words are looked up too.
-            var words = all.Concat(NextDoor(s).Where(_speller.Knows)).Distinct();
+            var words = all.Concat(NextDoor(s).Concat(OftenMissing(s)).Where(_speller.Knows)).Distinct();
+            // "punctals" isn't "puncta's": an apostrophe is only put in for a word people use.
+            words = words.Where(x => !(Norm(x).EndsWith("'s") && Rarity(Norm(x)[..^2]) >= Rare));
             var ranked = words.Select((x, i) => (Word: x, Low: Norm(x), Order: i)).Where(x => Plausible(s, x.Low))
                 .Select(x => (x.Word, Score: Slip(s, x.Low) + (x.Low[0] == s[0] ? 0 : 0.05) + 0.07 * Rarity(x.Low) + 0.01 * Math.Min(x.Order, 8))).OrderBy(x => x.Score).ToList();
+            // "repace" is one key from "repave", but it's far more often "replace" with a letter missing. A rare word only wins if no
+            // everyday word is about as close, and Windows doesn't always list that one, so it's looked up.
+            if (s.Length >= 5 && ranked.Count > 0 && Rarity(Norm(ranked[0].Word)) >= Rare)
+            {
+                double close = Slip(s, Norm(ranked[0].Word)) + 0.35;
+                var everyday = _model.Common.Concat(Words.Everyday).Where(x => x.Length >= 5 && Math.Abs(x.Length - s.Length) <= 1 && x[0] == s[0] && Rarity(x) < Rare && Distance(s, x) <= 2 && Slip(s, x) <= close)
+                    .Select(x => (Word: x, Score: Slip(s, x) + 0.07 * Rarity(x))).OrderBy(x => x.Score).FirstOrDefault(x => _speller.Knows(x.Word));
+                if (everyday.Word != null) return everyday.Word;
+            }
             // "rge" is one slip from "rye", but it's far more often two slips from "the".
             var far = s.Length > 4 ? new List<string>() : NextDoor(s).SelectMany(NextDoor).Distinct().Where(x => Distance(s, x) == 2 && _speller.Knows(x)).OrderBy(Rarity).ToList();
             bool veryCommon = far.Count > 0 && Rarity(far[0]) < (ranked.Count == 0 || Rarity(Norm(ranked[0].Word)) >= Rare ? 8 : 6) && (ranked.Count == 0 || 1 + 0.07 * Rarity(far[0]) < ranked[0].Score + 0.1);
             if (ranked.Count == 0 && !veryCommon) return TwoSlips(s);
+            // "ypi" is "you" with two keys next door: the first letter is right, and nothing else nearly as common is that close.
+            if (s.Length == 3 && ranked.All(x => Rarity(Norm(x.Word)) >= Rare))
+            {
+                var same = far.Where(x => x[0] == s[0]).Take(2).ToList();
+                if (same.Count > 0 && Rarity(same[0]) < 6 && (same.Count == 1 || Rarity(same[1]) - Rarity(same[0]) >= 2)) return same[0];
+            }
             if (s.Length <= 4 && (veryCommon || ranked.Count > 1 && ranked[1].Score - ranked[0].Score < 0.08))
             {
                 asked = true;
@@ -782,12 +1045,16 @@ namespace Punctual
                 foreach (char c in Keys.Keys) yield return s.Substring(0, i) + c + s.Substring(i);
         }
 
+        /// <summary>The word with a letter put in that this person often misses.</summary>
+        static IEnumerable<string> OftenMissing(string s) => _habits == null ? Array.Empty<string>()
+            : _habits.OftenMissing.ToList().SelectMany(c => Enumerable.Range(0, s.Length + 1).Select(i => s.Substring(0, i) + c + s.Substring(i)));
+
         /// <summary>The word with each letter in turn swapped for a key next to it.</summary>
         static IEnumerable<string> NextDoor(string s)
         {
             for (int i = 0; i < s.Length; i++)
                 foreach (char c in Keys.Keys)
-                    if (Touching(s[i], c)) yield return s.Substring(0, i) + c + s.Substring(i + 1);
+                    if (Near(s[i], c)) yield return s.Substring(0, i) + c + s.Substring(i + 1);
         }
 
         const string Rows = "qwertyuiop|asdfghjkl|zxcvbnm";
@@ -796,23 +1063,38 @@ namespace Punctual
         /// <summary>The two keys touch on a QWERTY keyboard.</summary>
         internal static bool Touching(char a, char b) => Keys.TryGetValue(a, out var p) && Keys.TryGetValue(b, out var q) && a != b && Math.Abs(p.Y - q.Y) <= 1 && Math.Abs(p.X - q.X) <= (p.Y == q.Y ? 1 : 0.8);
 
+        /// <summary>The keys touch, or this person often lands on one instead of the other.</summary>
+        static bool Near(char typed, char meant) => Touching(typed, meant) || _habits != null && _habits.Usual(typed, meant);
+
         static bool Vowel(char c) => "aeiou".Contains(c);
 
         /// <summary>Like Distance, but a slip onto the next key, one vowel for another, a doubled letter or two swapped letters count for less.</summary>
-        internal static double Slip(string a, string b)
+        internal static double Slip(string a, string b) => SlipTable(a, b)[a.Length, b.Length];
+
+        internal static double SwapCost(char a, char b) => a == b ? 0 : Touching(a, b) || Vowel(a) && Vowel(b) ? 0.5 : 1;
+        internal static double ExtraCost(string a, int i) => i > 1 && a[i - 1] == a[i - 2] ? 0.5 : 0.8;
+
+        internal static double[,] SlipTable(string a, string b)
         {
+            var h = _habits;
             var d = new double[a.Length + 1, b.Length + 1];
             for (int i = 1; i <= a.Length; i++) d[i, 0] = i;
-            for (int j = 1; j <= b.Length; j++) d[0, j] = j;
+            for (int j = 1; j <= b.Length; j++) d[0, j] = d[0, j - 1] + (h == null ? 1 : h.Missing(b[j - 1], 1));
             for (int i = 1; i <= a.Length; i++)
                 for (int j = 1; j <= b.Length; j++)
                 {
-                    double swap = a[i - 1] == b[j - 1] ? 0 : Touching(a[i - 1], b[j - 1]) || Vowel(a[i - 1]) && Vowel(b[j - 1]) ? 0.5 : 1;
-                    double extra = i > 1 && a[i - 1] == a[i - 2] ? 0.5 : 0.8, missing = j > 1 && b[j - 1] == b[j - 2] ? 0.5 : 0.8;
+                    double swap = SwapCost(a[i - 1], b[j - 1]);
+                    double extra = ExtraCost(a, i), missing = j > 1 && b[j - 1] == b[j - 2] ? 0.5 : 0.8;
+                    if (h != null)
+                    {
+                        if (swap > 0) swap = h.Instead(a[i - 1], b[j - 1], swap);
+                        extra = h.Extra(a[i - 1], i > 1 && a[i - 1] == a[i - 2], extra);
+                        missing = h.Missing(b[j - 1], missing);
+                    }
                     d[i, j] = Math.Min(Math.Min(d[i - 1, j] + extra, d[i, j - 1] + missing), d[i - 1, j - 1] + swap);
-                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 0.5);
+                    if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + (h == null ? 0.5 : h.Swapped(0.5)));
                 }
-            return d[a.Length, b.Length];
+            return d;
         }
 
         /// <summary>Letters added, dropped, changed or swapped with a neighbour.</summary>

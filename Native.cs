@@ -29,14 +29,36 @@ namespace Punctual
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetKeyNameText(int lParam, StringBuilder sb, int size);
 
         // ---- Sending Ctrl+C and Ctrl+V ----
-        public const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x02;
+        public const uint INPUT_KEYBOARD = 1, KEYEVENTF_KEYUP = 0x02, KEYEVENTF_UNICODE = 0x04;
         [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Explicit)] public struct InputUnion { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
         [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion u; }
         [DllImport("user32.dll", SetLastError = true)] public static extern uint SendInput(uint count, INPUT[] inputs, int size);
         [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int vk);
+        [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize, dwTime; }
+        /// <summary>When a key or the mouse was last used, but not which.</summary>
+        [StructLayout(LayoutKind.Sequential)] public struct CURSORAT { public int X, Y; }
+        [DllImport("user32.dll")] public static extern bool GetCursorPos(out CURSORAT p);
+        [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO i);
         [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+
+        // ---- Classic Windows text boxes ("Edit"), asked directly. Windows carries these between programs. ----
+        public const uint WM_GETTEXT = 0x0D, WM_GETTEXTLENGTH = 0x0E, EM_GETSEL = 0xB0, EM_SETSEL = 0xB1;
+        public const int GWL_STYLE = -16, ES_PASSWORD = 0x20, ES_READONLY = 0x800;
+        const uint SMTO_ABORTIFHUNG = 2;
+        [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW", CharSet = CharSet.Unicode)] public static extern IntPtr AskText(IntPtr h, uint msg, IntPtr w, StringBuilder l, uint flags, uint ms, out IntPtr result);
+        [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr AskSel(IntPtr h, uint msg, out int start, out int end, uint flags, uint ms, out IntPtr result);
+        [DllImport("user32.dll", EntryPoint = "SendMessageTimeoutW")] static extern IntPtr Ask(IntPtr h, uint msg, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr result);
+
+        public static string EditText(IntPtr h)
+        {
+            if (Ask(h, WM_GETTEXTLENGTH, IntPtr.Zero, IntPtr.Zero, SMTO_ABORTIFHUNG, 1000, out var n) == IntPtr.Zero) return null;
+            var sb = new StringBuilder((int)n + 2);
+            return AskText(h, WM_GETTEXT, (IntPtr)sb.Capacity, sb, SMTO_ABORTIFHUNG, 1000, out _) == IntPtr.Zero ? null : sb.ToString();
+        }
+        public static bool EditSelection(IntPtr h, out int start, out int end) => AskSel(h, EM_GETSEL, out start, out end, SMTO_ABORTIFHUNG, 1000, out _) != IntPtr.Zero;
+        public static void EditSelect(IntPtr h, int start, int end) => Ask(h, EM_SETSEL, (IntPtr)start, (IntPtr)end, SMTO_ABORTIFHUNG, 1000, out _);
 
         // ---- Windows and processes ----
         [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();

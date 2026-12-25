@@ -1,6 +1,6 @@
 # Punctual: plan
 
-**What it does.** You type quickly in any app and press a hotkey. Punctual shows a tidied version in a small popup next to it. Enter takes it, Esc ignores it, and the hotkey again (or Undo) puts your own words back. Nothing changes until you say yes.
+**What it does.** You type quickly in any app and press a hotkey. Punctual tidies the text where it is, and the hotkey again (or Undo) puts your own words back. A setting shows the tidied version in a small popup first instead: Enter takes it, Esc ignores it.
 
 ## 1. How the text is tidied
 
@@ -18,13 +18,15 @@ Chosen design: **model suggests, rules decide.** The model only says "a comma he
 
 ## 2. How it works in other apps
 
-1. The hotkey (default Ctrl+Alt+P) looks at the focused text box through Windows' accessibility interface. If it's a password box, Punctual stops.
+1. The hotkey (default Ctrl+Alt+X) looks at the focused text box through Windows' accessibility interface. If it's a password box, Punctual stops.
 2. It takes the selection if there is one, otherwise the current paragraph or message.
 3. If the app doesn't offer its text that way, Punctual copies the selection, and puts the clipboard back afterwards.
-4. The popup shows the suggestion with the changes marked, and has large buttons and keys.
+4. With "Change it straight away" (the default since the user asked for it), step 5 happens at once and a small bar offers Undo and any words to choose. With "Show me first", the popup shows the suggestion with the changes marked, and has large buttons and keys.
 5. Accept replaces only that text. Undo puts back exactly what was there.
 
-Punctual doesn't watch typing: it has no keyboard hook, keeps no history, and only reads text when asked.
+Punctual has no keyboard hook and saves no history. It only reads text when asked, or while Tidy as I type is on.
+
+**Tidy as I type** (off by default, asked for by the user, as was checking at each space): `GetLastInputInfo` says when something was last pressed, not what. `AutoRunner` then reads the paragraph through the accessibility interface. `AutoTyping` keeps what was really typed apart from what's on screen, so every look starts again from the person's own words. Changes go in as one `SendInput` call (Backspaces, then characters), which Windows doesn't mix with real keys. Right before that, it checks that nothing was pressed since it looked.
 
 ## 3. How accuracy is measured
 

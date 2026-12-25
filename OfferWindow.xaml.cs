@@ -274,20 +274,23 @@ namespace Punctual
         }
     }
 
-    /// <summary>"Done. Undo": shown for a few seconds after a suggestion went in.</summary>
+    /// <summary>"Done. Undo": shown for a few seconds after the text was changed. It also says why nothing happened, and asks about words Punctual wasn't sure of.</summary>
     public sealed class UndoBar : QuietWindow
     {
         readonly TextBlock _text;
         readonly Button _undo, _copy;
+        readonly StackPanel _choices = new StackPanel();
         readonly System.Windows.Threading.DispatcherTimer _timer;
         readonly LastChange _change;
+        readonly Dictionary<string, string> _picks = new Dictionary<string, string>();
+        bool _busy;
         public event Action Undone;
 
-        public UndoBar(LastChange change)
+        public UndoBar(StraightResult r)
         {
-            _change = change;
+            _change = r.Change;
             Title = "Punctual: undo";
-            _text = new TextBlock { Text = "Done.", VerticalAlignment = VerticalAlignment.Center, FontSize = 14, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Foreground = (Brush)FindResource("Text"), Margin = new Thickness(4, 0, 12, 0) };
+            _text = new TextBlock { VerticalAlignment = VerticalAlignment.Center, FontSize = 14, TextWrapping = TextWrapping.Wrap, MaxWidth = 420, Foreground = (Brush)FindResource("Text"), Margin = new Thickness(4, 0, 12, 0) };
             AutomationProperties.SetAutomationId(_text, "UndoText");
             AutomationProperties.SetLiveSetting(_text, AutomationLiveSetting.Polite);
             _undo = new Button { Content = "Undo", Style = (Style)FindResource("PrimaryButton"), MinHeight = 40, MinWidth = 90, ToolTip = "Put back exactly what you typed" };
@@ -298,21 +301,79 @@ namespace Punctual
             AutomationProperties.SetName(close, "Close");
             close.Click += (_, __) => Close();
             var row = new StackPanel { Orientation = Orientation.Horizontal, Children = { _text, _undo, _copy, close } };
-            Content = new Border { Child = row, Padding = new Thickness(12, 8, 8, 8), CornerRadius = new CornerRadius(12), Background = (Brush)FindResource("Surface"), BorderBrush = (Brush)FindResource("Accent"), BorderThickness = new Thickness(1.5) };
-            _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(App.Settings.UndoSeconds) };
-            _timer.Tick += (_, __) => { if (!IsMouseOver) Close(); };
+            Content = new Border { Child = new StackPanel { Children = { row, _choices } }, Padding = new Thickness(12, 8, 8, 8), CornerRadius = new CornerRadius(12), Background = (Brush)FindResource("Surface"), BorderBrush = (Brush)FindResource("Accent"), BorderThickness = new Thickness(1.5) };
+            // Longer when there's something to read or choose.
+            int seconds = App.Settings.UndoSeconds;
+            if (r.Problem) seconds = Math.Max(seconds, 10);
+            if (r.Unsure.Count > 0) seconds = Math.Max(seconds, 20);
+            _timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
+            _timer.Tick += (_, __) => { if (!IsMouseOver && !_busy) Close(); };
             _timer.Start();
             Closed += (_, __) => _timer.Stop();
-            Loaded += (_, __) => { if (App.TestMode) return; var wa = SystemParameters.WorkArea; Left = wa.Left + (wa.Width - ActualWidth) / 2; Top = wa.Bottom - ActualHeight - 24; };
+            Loaded += (_, __) => Place();
+            SizeChanged += (_, __) => Place();
+            Fill(r);
+        }
+
+        void Place()
+        {
+            if (App.TestMode) return;
+            var wa = SystemParameters.WorkArea;
+            Left = wa.Left + (wa.Width - ActualWidth) / 2; Top = wa.Bottom - ActualHeight - 24;
+        }
+
+        void Fill(StraightResult r)
+        {
+            _text.Text = r.Message;
+            _undo.Visibility = _change != null && _change.Used != _change.Original ? Visibility.Visible : Visibility.Collapsed;
+            _choices.Children.Clear();
+            foreach (var u in r.Unsure)
+            {
+                bool can = _change.Target.CanSwap;
+                var row = new WrapPanel { Margin = new Thickness(4, 6, 0, 0), MaxWidth = 560 };
+                row.Children.Add(new TextBlock
+                {
+                    Text = !can ? $"Not sure about “{u.Typed}”, so it was left as you typed it." : u.RealWord ? $"“{u.Typed}” might be right, but did you mean:" : $"Not sure about “{u.Typed}”. Did you mean:",
+                    Foreground = (Brush)FindResource("Text"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 4)
+                });
+                if (can) foreach (var c in u.Choices)
+                {
+                    var b = new Button { Content = c, Style = (Style)FindResource("BtnBase"), MinHeight = 40, Margin = new Thickness(0, 0, 6, 4), ToolTip = $"Put “{c}” in place of “{u.Typed}”" };
+                    AutomationProperties.SetName(b, $"{c}, in place of {u.Typed}");
+                    b.Click += (_, __) => Choose(u.Typed, c);
+                    row.Children.Add(b);
+                }
+                _choices.Children.Add(row);
+            }
+        }
+
+        async void Choose(string typed, string choice)
+        {
+            if (_busy) return;
+            _busy = true;
+            _timer.Stop(); _timer.Start();
+            var o = App.Settings.Options();
+            o.Picks = new Dictionary<string, string>(_picks) { [typed] = choice };
+            StraightResult r;
+            try { r = await Task.Run(() => Straight.Choose(_change, App.Tidier, o)); }
+            catch (Exception ex) { r = new StraightResult { Problem = true, Message = "Sorry, that didn't work: " + ex.Message }; }
+            _busy = false;
+            if (r.Problem) { _text.Text = r.Message; return; }
+            _picks[typed] = choice;
+            Fill(r);
         }
 
         async void Undo_Click(object sender, RoutedEventArgs e)
         {
+            if (_busy) return;
+            _busy = true;
             _undo.IsEnabled = false;
             _timer.Stop(); _timer.Start();
             string problem = await Task.Run(() => { try { return _change.Target.Undo(); } catch (Exception ex) { return "Sorry, that didn't work: " + ex.Message; } });
+            _busy = false;
             if (problem == null) { Undone?.Invoke(); Close(); return; }
             _text.Text = problem;
+            _choices.Children.Clear();
             _undo.Visibility = Visibility.Collapsed;
             _copy.Visibility = Visibility.Visible;
         }
@@ -329,7 +390,7 @@ namespace Punctual
             Title = "Punctual button";
             var img = new Image { Width = 44, Height = 44, Source = IconHelper.ToImageSource(IconHelper.MakeIcon(128)) };
             var b = new Border { Child = img, Padding = new Thickness(5), CornerRadius = new CornerRadius(14), Background = (Brush)FindResource("Surface"), BorderBrush = (Brush)FindResource("Border"), BorderThickness = new Thickness(1), Cursor = Cursors.Hand,
-                ToolTip = "Click: Punctual looks at the text you're typing and offers a tidier version.\nDrag: move this button. Switch it off in Punctual's window." };
+                ToolTip = "Click: Punctual tidies the text you're typing, the same way the shortcut does.\nDrag: move this button. Switch it off in Punctual's window." };
             AutomationProperties.SetName(b, "Tidy what I'm typing");
             Content = b;
             b.MouseLeftButtonDown += (_, e) => { _down = PointToScreen(e.GetPosition(this)); _pressed = true; _dragging = false; b.CaptureMouse(); };

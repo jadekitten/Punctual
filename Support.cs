@@ -41,15 +41,40 @@ namespace Punctual
 
     public sealed class AppSettings
     {
+        /// <summary>The switch for all of Punctual. Off: no shortcut, no Tidy as I type, no floating button. The other settings stay as they are.</summary>
+        public bool On { get; set; } = true;
+        /// <summary>Tidy as I type is on, and so is Punctual.</summary>
+        [System.Text.Json.Serialization.JsonIgnore] public bool AutoNow => On && Auto;
+        /// <summary>Switches Punctual on and off from any app. J has no letter behind it on UK, US and most European keyboards, and no other Able-Ware app uses it.</summary>
+        public int OnOffVk { get; set; } = 0x4A;
+        public int OnOffMods { get; set; } = (int)(Native.MOD_CONTROL | Native.MOD_ALT);
         /// <summary>Suggest spellings too. Off until the user turns it on.</summary>
         public bool Spelling { get; set; }
         /// <summary>Finish the last sentence with a full stop.</summary>
         public bool EndStop { get; set; } = true;
         public bool UMeansI { get; set; }
+        public bool StuckKeys { get; set; }
+        /// <summary>The shortcut shows the offer window first. Off: it changes the text straight away, with Undo.</summary>
+        public bool ShowFirst { get; set; }
+        /// <summary>Tidy as I type: change the text after each pause, without a key press. Off until the user turns it on.</summary>
+        public bool Auto { get; set; }
+        /// <summary>…and after each word, when space is pressed.</summary>
+        public bool AutoSpace { get; set; } = true;
+        public int AutoPauseMs { get; set; } = 2000;
+        /// <summary>Programs where it stays out of the way. To begin with: ones for writing code.</summary>
+        public List<string> AutoSkip { get; set; } = new List<string> { "Code", "devenv", "notepad++", "sublime_text", "idea64", "pycharm64", "rider64", "powershell_ise" };
         /// <summary>With nothing selected: false = the paragraph the cursor is in, true = everything in the box.</summary>
         public bool WholeBox { get; set; }
         /// <summary>Words to keep exactly as written here.</summary>
         public List<string> MyWords { get; set; } = new List<string>();
+        /// <summary>Use the person's own examples. Off until they switch it on.</summary>
+        public bool Learn { get; set; }
+        /// <summary>The slips they taught it, "typed = meant". Never sentences.</summary>
+        public List<string> Slips { get; set; } = new List<string>();
+        IReadOnlyCollection<Slipped> _read; List<string> _readFrom;
+        IReadOnlyCollection<Slipped> Taught() { if (!ReferenceEquals(_readFrom, Slips)) { _read = Learning.Read(Slips); _readFrom = Slips; } return _read; }
+        /// <summary>Snow in the window on Christmas Day. The button that stops it is only there that day.</summary>
+        public bool Snow { get; set; } = true;
         /// <summary>The small always-on-top button, for people who'd rather point than press keys.</summary>
         public bool FloatingButton { get; set; }
         public double FloatX { get; set; } = double.NaN;
@@ -58,13 +83,13 @@ namespace Punctual
         public int UndoSeconds { get; set; } = 10;
         /// <summary>Text size in the popup.</summary>
         public int TextSize { get; set; } = 18;
-        public int HotkeyVk { get; set; } = 0x50;                          // P
+        public int HotkeyVk { get; set; } = 0x58;                          // X, for fix. P is ComboMaker's
         public int HotkeyMods { get; set; } = (int)(Native.MOD_CONTROL | Native.MOD_ALT);
         public bool CloseToTray { get; set; } = true;
         public bool SeenTrayTip { get; set; }
         public string Theme { get; set; } = "System";
 
-        public TidyOptions Options() => new TidyOptions { Spelling = Spelling, EndStop = EndStop, UMeansI = UMeansI, MyWords = MyWords.ToArray() };
+        public TidyOptions Options() => new TidyOptions { Spelling = Spelling, EndStop = EndStop, UMeansI = UMeansI, StuckKeys = StuckKeys, MyWords = MyWords.ToArray(), Learned = Learn ? Taught() : Array.Empty<Slipped>() };
     }
 
     public static class Store
@@ -84,7 +109,10 @@ namespace Punctual
                 if (File.Exists(FilePath))
                 {
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new AppSettings();
+                    s.AutoSkip = (s.AutoSkip ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+                    s.AutoPauseMs = Math.Clamp(s.AutoPauseMs, 500, 30000);
                     s.MyWords = (s.MyWords ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+                    s.Slips = Learning.Read(s.Slips).Take(Learning.MaxPairs).Select(x => x.ToString()).ToList();
                     s.UndoSeconds = Math.Clamp(s.UndoSeconds, 5, 120);
                     s.TextSize = Math.Clamp(s.TextSize, 14, 36);
                     return s;
@@ -212,13 +240,14 @@ namespace Punctual
     public static class IconHelper
     {
         /// <summary>Draws Punctual's icon: "A" with a full stop, on a rounded square.</summary>
-        public static System.Drawing.Bitmap Draw(int size)
+        public static System.Drawing.Bitmap Draw(int size, bool hat = false)
         {
             var bmp = new System.Drawing.Bitmap(size, size);
             using var g = System.Drawing.Graphics.FromImage(bmp);
             g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.Clear(System.Drawing.Color.Transparent);
             float s = size / 32f;
+            if (hat) { g.TranslateTransform(3.2f * s, 6.4f * s); g.ScaleTransform(0.8f, 0.8f); }      // room for it
             using (var bg = new System.Drawing.Drawing2D.GraphicsPath())
             {
                 float r = 7 * s, w = size - 1;
@@ -236,12 +265,48 @@ namespace Punctual
                 g.DrawLine(pen, 8.6f * s, 18.3f * s, 16.4f * s, 18.3f * s);
             }
             g.FillEllipse(white, 23 * s, 20.6f * s, 5 * s, 5 * s);
+            if (hat) { g.ResetTransform(); Hat(g, s); }
             return bmp;
         }
 
-        public static System.Drawing.Icon MakeIcon(int size = 32)
+        /// <summary>A Santa hat, for Christmas Day.</summary>
+        static void Hat(System.Drawing.Graphics g, float s)
         {
-            using var bmp = Draw(size);
+            System.Drawing.PointF P(float x, float y) => new System.Drawing.PointF(x * s, y * s);
+            g.TranslateTransform(11 * s, 10 * s); g.RotateTransform(-14);
+            using (var red = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(214, 32, 44)))
+            using (var cone = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                cone.AddBezier(P(-9, 0), P(-7, -7), P(0, -11), P(7, -8));
+                cone.AddBezier(P(7, -8), P(12, -6), P(15, -2), P(16, 2));
+                cone.AddBezier(P(16, 2), P(12, -2), P(10, -3), P(9, 0));
+                cone.CloseFigure();
+                g.FillPath(red, cone);
+            }
+            using var fur = new System.Drawing.SolidBrush(System.Drawing.Color.White);
+            using var edge = new System.Drawing.Pen(System.Drawing.Color.FromArgb(150, 160, 185), Math.Max(0.5f, 0.6f * s));
+            using (var band = new System.Drawing.Drawing2D.GraphicsPath())
+            {
+                band.AddArc(-11 * s, -2 * s, 5 * s, 5 * s, 90, 180); band.AddArc(6 * s, -2 * s, 5 * s, 5 * s, 270, 180);
+                band.CloseFigure();
+                g.FillPath(fur, band); g.DrawPath(edge, band);
+            }
+            g.FillEllipse(fur, 13.2f * s, 0.6f * s, 5.6f * s, 5.6f * s); g.DrawEllipse(edge, 13.2f * s, 0.6f * s, 5.6f * s, 5.6f * s);
+            g.ResetTransform();
+        }
+
+        /// <summary>Grey while Punctual is off.</summary>
+        public static System.Drawing.Icon MakeIcon(int size = 32, bool on = true)
+        {
+            using var bmp = Draw(size, Festive.Day);
+            if (!on)
+                for (int y = 0; y < bmp.Height; y++)
+                    for (int x = 0; x < bmp.Width; x++)
+                    {
+                        var c = bmp.GetPixel(x, y);
+                        int g = (int)(c.R * 0.3 + c.G * 0.59 + c.B * 0.11);
+                        bmp.SetPixel(x, y, System.Drawing.Color.FromArgb(c.A, g, g, g));
+                    }
             IntPtr hIcon = bmp.GetHicon();
             var icon = (System.Drawing.Icon)System.Drawing.Icon.FromHandle(hIcon).Clone();
             Native.DestroyIcon(hIcon);

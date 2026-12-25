@@ -22,10 +22,12 @@
         <!-- ======== Header ======== -->
         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Border}" BorderThickness="0,0,0,1" Padding="18,12">
             <DockPanel>
+                <Button x:Name="SnowButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Click="Snow_Click" Visibility="Collapsed" MinHeight="42" VerticalAlignment="Center" Margin="12,0,0,0" Content="Stop the snow"
+                        ToolTip="Merry Christmas! Snow falls here on Christmas Day. This starts and stops it."/>
                 <Image x:Name="HeaderIcon" Width="34" Height="34" VerticalAlignment="Center"/>
                 <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Punctual" FontSize="18" FontWeight="SemiBold"/>
-                    <TextBlock Text="Type quickly. Punctual offers the punctuation and capitals, and you decide." Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="Strapline" Text="Type however is easiest. Punctual puts in the punctuation and capitals." Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -34,10 +36,15 @@
             <StackPanel Margin="24,18,24,24">
 
                 <!-- ======== How to use it ======== -->
-                <Border x:Name="StatusPill" local:Help.Topic="start" CornerRadius="12" Padding="18,14" Background="{DynamicResource AccentSoft}">
+                <Border x:Name="StatusPill" local:Help.Topic="onoff" CornerRadius="12" Padding="18,14" Background="{DynamicResource AccentSoft}">
                     <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <CheckBox x:Name="OnSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="On_Changed" Unchecked="On_Changed" VerticalAlignment="Center" MinHeight="42"
+                                      AutomationProperties.Name="Punctual is on" ToolTip="Switches all of Punctual on or off: the shortcut, Tidy as I type and the floating button. Your other settings stay as they are."/>
+                            <TextBlock x:Name="OnText" VerticalAlignment="Center" Margin="12,0,0,0" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        </DockPanel>
                         <TextBlock x:Name="HowText" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                        <TextBlock x:Name="HowMore" Margin="0,4,0,0" TextWrapping="Wrap" Text="A small window shows a tidier version. Press Enter to use it, or Esc to keep yours. Nothing changes unless you say so, and Undo brings your own words back."/>
+                        <TextBlock x:Name="HowMore" Margin="0,4,0,0" TextWrapping="Wrap"/>
                     </StackPanel>
                 </Border>
 
@@ -48,7 +55,7 @@
                         <TextBox x:Name="TryBox" Margin="0,10,0,0" MinHeight="84" MaxHeight="260" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontSize="16"
                                  AutomationProperties.Name="Text to try" ToolTip="Type or paste anything, then click Tidy this"/>
                         <WrapPanel Margin="0,10,0,0">
-                            <Button x:Name="TidyButton" Style="{StaticResource PrimaryButton}" Content="Tidy this" Click="Tidy_Click" MinHeight="42" MinWidth="130" ToolTip="Shows the same offer window you get in other apps (Ctrl+Enter)"/>
+                            <Button x:Name="TidyButton" Style="{StaticResource PrimaryButton}" Content="Tidy this" Click="Tidy_Click" MinHeight="42" MinWidth="130" ToolTip="Does what the shortcut does in other apps (Ctrl+Enter)"/>
                             <Button x:Name="ExampleButton" Style="{StaticResource GhostButton}" Content="Put in an example" Click="Example_Click" MinHeight="42" Margin="10,0,0,0" ToolTip="Fills the box with some quickly typed text to try"/>
                             <Button x:Name="TryCopy" Style="{StaticResource GhostButton}" Content="Copy it all" Click="TryCopy_Click" MinHeight="42" Margin="10,0,0,0" ToolTip="Copies everything in the box, to paste somewhere else"/>
                         </WrapPanel>
@@ -76,6 +83,11 @@
                                       AutomationProperties.Name="When I type u, I mean I" ToolTip="U is next to I on the keyboard. On: u, u'll and u've become I, I'll and I've. Leave it off if you ever type u for you."/>
                             <TextBlock Text="When I type “u”, I mean “I”" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
                         </DockPanel>
+                        <DockPanel Margin="0,10,0,0">
+                            <CheckBox x:Name="StuckSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
+                                      AutomationProperties.Name="Shorten long runs of a letter from a stuck key" ToolTip="On: three or more of the same letter in a row, as in arooooound, are shortened if that makes a word. Leave it off if you stretch words on purpose, like sooooo."/>
+                            <TextBlock Text="Shorten long runs of a letter from a stuck key" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                        </DockPanel>
                         <DockPanel Margin="0,14,0,0">
                             <TextBlock Text="With nothing selected, take" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
                             <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left"><StackPanel x:Name="TakePanel" Orientation="Horizontal"/></Border>
@@ -91,12 +103,80 @@
                     </StackPanel>
                 </Border>
 
+                <Border Style="{StaticResource Card}" local:Help.Topic="auto" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Tidy as I type" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="No shortcut needed: Punctual tidies each word after you press space, and finishes the sentence when you pause. It only changes words you typed while it was on, and changes its mind if you carry on with the sentence."/>
+                        <DockPanel Margin="0,12,0,0">
+                            <CheckBox x:Name="AutoSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
+                                      AutomationProperties.Name="Tidy my text as I type, in every app that allows it" ToolTip="Punctual tidies your text as you go. While this is on, it looks at the paragraph you're typing in. Press the shortcut to get your own words back."/>
+                            <TextBlock Text="Tidy my text as I type, in every app that allows it" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="54,2,0,0" TextWrapping="Wrap" Text="While this is on, Punctual reads the paragraph you're typing in. It never leaves your PC and isn't saved. Password boxes are never read."/>
+                        <DockPanel Margin="0,10,0,0">
+                            <CheckBox x:Name="SpaceSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
+                                      AutomationProperties.Name="Check after each word, when I press space" ToolTip="On: words are tidied as you finish them. Off: Punctual waits until you pause, so the text moves about less."/>
+                            <TextBlock Text="Check after each word, when I press space" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock Text="Finish the sentence after" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left"><StackPanel x:Name="PausePanel" Orientation="Horizontal"/></Border>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,12,0,0" TextWrapping="Wrap" Text="Not in these apps, one on each line:"/>
+                        <TextBox x:Name="SkipBox" Margin="0,6,0,0" MinHeight="72" MaxHeight="160" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextChanged="Skip_Changed"
+                                 AutomationProperties.Name="Don't tidy as I type in these apps, one on each line" ToolTip="The program's name, for example notepad. The shortcut still works in these apps."/>
+                        <Button x:Name="AddSkipButton" Style="{StaticResource GhostButton}" Content="Add an app that's open" Click="AddSkip_Click" MinHeight="42" Margin="0,8,0,0" HorizontalAlignment="Left" ToolTip="Pick from the apps that have a window open, to keep Tidy as I type out of one"/>
+                    </StackPanel>
+                </Border>
+
                 <Border Style="{StaticResource Card}" local:Help.Topic="words" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="My words" FontSize="15" FontWeight="SemiBold"/>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="Names, slang or anything else that Punctual should always write exactly this way, and never respell. One on each line."/>
                         <TextBox x:Name="WordsBox" Margin="0,10,0,0" MinHeight="72" MaxHeight="200" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextChanged="Words_Changed"
                                  AutomationProperties.Name="My words, one on each line" ToolTip="One word on each line, written the way you want it, for example: Aoife"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" local:Help.Topic="learn" Margin="0,14,0,0">
+                    <StackPanel>
+                        <TextBlock Text="Learn my typing" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="Everyone's slips are different. Give Punctual a few examples of yours, and it gets better at working out what you meant, even for words you haven't taught it."/>
+                        <DockPanel Margin="0,12,0,0">
+                            <CheckBox x:Name="LearnSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
+                                      AutomationProperties.Name="Use what I've taught it" ToolTip="On: Punctual uses your examples when it checks spellings. Off: it ignores them, but keeps them for later."/>
+                            <TextBlock Text="Use what I've taught it" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="54,2,0,0" TextWrapping="Wrap" Text="It only learns from what you put in here, never from your other typing. It keeps pairs of words, not sentences, and only on this PC."/>
+                        <StackPanel x:Name="LearnPanel">
+                            <TextBlock x:Name="LearnSpellingNote" Margin="0,10,0,0" TextWrapping="Wrap" Text="Suggest spellings too is off, so this has no effect yet. You can switch it on under What Punctual suggests."/>
+                            <TextBlock Text="Teach it a mistake" FontWeight="SemiBold" Margin="0,16,0,0"/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap" Text="One word, or a whole sentence just as it came out."/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="How it came out"/>
+                            <TextBox x:Name="CameOutBox" Margin="0,4,0,0" MinHeight="42" MaxHeight="120" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False"
+                                     AutomationProperties.Name="How it came out" ToolTip="What you typed, mistakes and all, for example: rge"/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,8,0,0" Text="What I meant"/>
+                            <TextBox x:Name="MeantBox" Margin="0,4,0,0" MinHeight="42" MaxHeight="120" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" KeyDown="Meant_KeyDown"
+                                     AutomationProperties.Name="What I meant" ToolTip="The same, as you meant it, for example: the. Enter teaches it."/>
+                            <Button x:Name="TeachButton" Style="{StaticResource BtnBase}" Content="Teach this" Click="Teach_Click" MinHeight="42" Margin="0,8,0,0" HorizontalAlignment="Left" ToolTip="Compares the two boxes and remembers the words that differ"/>
+
+                            <TextBlock Text="Or copy a sentence" FontWeight="SemiBold" Margin="0,18,0,0"/>
+                            <TextBlock Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap" Text="Type it the way you normally would, and leave the mistakes in: they're what it learns from. It isn't a test, and you can stop whenever you like."/>
+                            <TextBlock x:Name="PracticeText" Margin="0,8,0,0" FontSize="17" TextWrapping="Wrap"/>
+                            <TextBox x:Name="PracticeBox" Margin="0,6,0,0" MinHeight="42" MaxHeight="120" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" KeyDown="Practice_KeyDown"
+                                     AutomationProperties.Name="Type the sentence here" ToolTip="Type the sentence above, mistakes and all. Enter learns from it and shows the next one."/>
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button x:Name="PracticeButton" Style="{StaticResource BtnBase}" Content="Learn from this" Click="Practice_Click" MinHeight="42" Margin="0,0,8,0" ToolTip="Remembers the words that came out differently, then shows another sentence"/>
+                                <Button x:Name="SkipSentenceButton" Style="{StaticResource GhostButton}" Content="Another sentence" Click="SkipSentence_Click" MinHeight="42" ToolTip="Shows a different sentence without learning anything"/>
+                            </WrapPanel>
+                            <TextBlock x:Name="LearnNote" Margin="0,10,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+
+                            <TextBlock Text="What it has learned" FontWeight="SemiBold" Margin="0,16,0,0"/>
+                            <TextBlock x:Name="HabitsText" Style="{StaticResource Muted}" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                            <TextBox x:Name="SlipsBox" Margin="0,6,0,0" MinHeight="72" MaxHeight="200" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" SpellCheck.IsEnabled="False" TextChanged="Slips_Changed"
+                                     AutomationProperties.Name="What it has learned, one on each line" ToolTip="How it came out = what you meant, one on each line, for example: rge = the. Change a line, or delete it to make Punctual forget it."/>
+                            <Button x:Name="ForgetButton" Style="{StaticResource GhostButton}" Content="Forget everything" Click="Forget_Click" MinHeight="42" Margin="0,8,0,0" HorizontalAlignment="Left" ToolTip="Clears the whole list. It asks you first."/>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
 
@@ -107,9 +187,19 @@
                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                             <TextBlock Text="Shortcut" VerticalAlignment="Center" Style="{StaticResource Muted}" Width="150"/>
                             <Button x:Name="HotkeyButton" Style="{StaticResource BtnBase}" Click="Hotkey_Click" MinWidth="150"
-                                    AutomationProperties.Name="Shortcut" ToolTip="Click, then press the keys you want (for example F8, or Ctrl+Alt+P). Esc cancels."/>
+                                    AutomationProperties.Name="Shortcut" ToolTip="Click, then press the keys you want (for example F8, or Ctrl+Alt+X). Esc cancels."/>
                             <TextBlock x:Name="HotkeyNote" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="330" TextWrapping="Wrap"/>
                         </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <TextBlock Text="On/off shortcut" VerticalAlignment="Center" Style="{StaticResource Muted}" Width="150"/>
+                            <Button x:Name="OnOffButton" Style="{StaticResource BtnBase}" Click="OnOff_Click" MinWidth="150"
+                                    AutomationProperties.Name="On/off shortcut" ToolTip="Switches Punctual on or off from any app. Click, then press the keys you want. Backspace or Delete removes it, and Esc cancels."/>
+                            <TextBlock x:Name="OnOffNote" Style="{StaticResource Muted}" VerticalAlignment="Center" Margin="12,0,0,0" MaxWidth="330" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <DockPanel Margin="0,12,0,0">
+                            <TextBlock Text="When I press it" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <Border Style="{StaticResource SegmentHost}" HorizontalAlignment="Left"><StackPanel x:Name="HowPanel" Orientation="Horizontal"/></Border>
+                        </DockPanel>
                         <DockPanel Margin="0,14,0,0">
                             <CheckBox x:Name="FloatSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
                                       AutomationProperties.Name="Show a small button that stays on top, to click instead of pressing keys" ToolTip="Click the button while you’re typing in any app. Drag it wherever you like."/>
@@ -125,7 +215,7 @@
                                       AutomationProperties.Name="The close button keeps Punctual running in the tray" ToolTip="On: closing this window hides it, and the shortcut still works. Off: the close button quits."/>
                             <TextBlock Text="The close button keeps Punctual running in the tray" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
                         </DockPanel>
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" Text="Your settings are saved as you change them, in %AppData%\Punctual\settings.json. Nothing you type is saved, except the words you put in My words."/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" Text="Your settings are saved as you change them, in %AppData%\Punctual\settings.json. Nothing you type is saved, except the words you put in My words and teach it in Learn my typing."/>
                     </StackPanel>
                 </Border>
 
@@ -133,9 +223,9 @@
                     <StackPanel>
                         <TextBlock Text="Good to know" FontSize="15" FontWeight="SemiBold"/>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="What to expect, honestly."/>
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• Punctual makes mistakes, more often in long messages with no punctuation. Read the offer before you use it."/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• Punctual makes mistakes, more often in long messages with no punctuation. Read the result before you send it."/>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• It works in English only."/>
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• It never reads password boxes, and it only looks at your text when you ask."/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• It never reads password boxes, and it only looks at your text when you ask, or while Tidy as I type is on."/>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• Text is put back as plain text, so bold, links and other formatting inside it are lost."/>
                         <TextBlock Style="{StaticResource Muted}" Margin="0,6,0,0" TextWrapping="Wrap" Text="• Everything happens on this PC. Punctual never goes online."/>
                     </StackPanel>
@@ -149,7 +239,7 @@
             <DockPanel>
                 <Image x:Name="AbleWareLogo" Height="26" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="Able-Ware: free accessibility apps"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                    <Button x:Name="HelpButton" Style="{StaticResource GhostButton}" Click="Help_Click" Margin="0,0,6,0" ToolTip="How to use Punctual (F1 opens help about whatever you're on)">
+                    <Button x:Name="HelpButton" AutomationProperties.Name="Help" Style="{StaticResource GhostButton}" Click="Help_Click" Margin="0,0,6,0" ToolTip="How to use Punctual (F1 opens help about whatever you're on)">
                         <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE897;" FontFamily="{StaticResource Icons}" Margin="0,0,6,0" VerticalAlignment="Center"/><TextBlock Text="Help"/></StackPanel>
                     </Button>
                     <Button Style="{StaticResource GhostButton}" Content="able-ware.com" Click="Website_Click" ToolTip="Opens able-ware.com: more free accessibility apps" Margin="0,0,6,0"/>
@@ -161,5 +251,8 @@
                            Text="An Able-Ware app by Sara Drew · Free and open source (GPL-3.0)"/>
             </DockPanel>
         </Border>
+
+        <!-- ======== Christmas Day only ======== -->
+        <local:Snowfall x:Name="SnowLayer" Grid.RowSpan="3"/>
     </Grid>
 </Window>

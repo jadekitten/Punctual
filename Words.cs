@@ -44,6 +44,32 @@ namespace Punctual
             thandiwe tomasz uzma vikram wojciech xiomara yaaba yara yasmin yejin yusuf yuki zainab zanele zofia zsofia");
 
         /// <summary>After these, an unknown word is probably a name, so its spelling is asked about, not changed.</summary>
+        /// <summary>Contractions that are other words without their apostrophe ("its", "well"), so only a slip onto ; gives them away.</summary>
+        public static readonly HashSet<string> EdgeContractions = Set("it's we're i'll we'll she'll he'll i'd we'd she'd he'd let's that's what's who's");
+        /// <summary>Everyday words that are another everyday word with one letter fewer, so a stuck key could mean either.</summary>
+        public static readonly HashSet<string> OneOrTwo = Set("too off loose choose meet feed hopping hoop root");
+        /// <summary>With these, a stuck key in the double letter hardly ever means the word with one ("god", "se", "wek").</summary>
+        public static readonly HashSet<string> PlainlyTwo = Set("good see seen been week need keep feel look book took food soon room door poor free tree three sleep really all will tell well still call small little dinner");
+        /// <summary>Everyday words of other languages that aren't English ones, to tell that somebody is writing in one.</summary>
+        public static readonly HashSet<string> Foreign = Set(@"
+            je tu il nous vous ils elles ne que qui quoi les des une sont avec mais où mon ses cette ça c'est j'ai n'est très bien oui merci bonjour veux peux fait
+            el los las una uno unos por como pero muy más esto esta este ese eso yo él ella nosotros ustedes está están soy eres que qué sí gracias hola puedo quiero tengo tiene hacer porque cuando donde
+            ich sie wir ihr der und ist nicht ein eine einen für von zu wie aber auch noch kann habe hast sind wenn dann schon nein danke bitte morgen heute hause
+            il gli di che non sono è hai anche questo questa bene grazie ciao molto
+            uma não você eu ele ela isso muito obrigado obrigada já estou
+            ik jij je hij zij wij het een niet dat dit maar ook naar bij voor geen hoe
+            jag och är att det inte på som jeg ikke til av hva
+            nie jest się co jak że ale czy
+            bir için çok
+            ako ang mga hindi");
+        /// <summary>Words that belong to the one after them.</summary>
+        public static readonly HashSet<string> NeverCommaAfter = Set("the a an my your our their every");
+        /// <summary>"Something new, I think", "it's new, isn't it": here "new" can end a thought.</summary>
+        public static readonly HashSet<string> BeforeNewAlone = Set("something anything nothing everything is are was were be it's its that's thats what's whats isn't isnt wasn't wasnt aren't arent not brand all so very pretty quite really still look looks looked feel feels like as and or old both");
+        /// <summary>Everyday words that often follow a name, and that the model doesn't list.</summary>
+        public static readonly HashSet<string> AfterAName = Set("tonight tomorrow yesterday today forgot brought thought caught bought taught fell drove wrote spoke rang sang broke woke threw flew instead perhaps although whenever wherever everywhere somewhere anyway afterwards sometimes straight quite could should would might");
+        /// <summary>A thing comes next, not a person or a place.</summary>
+        public static readonly HashSet<string> BeforeThing = Set("last next this that a an the each every per one same first second whole another few");
         public static readonly HashSet<string> BeforeName = Set("met called named name's friend friends cousin aunt auntie uncle nephew niece brother sister son daughter mr mrs ms dr miss nurse hi hello hey dear");
 
         /// <summary>Little words that often lose the space next to them ("inthe", "witha").</summary>
@@ -58,7 +84,19 @@ namespace Punctual
             sofa couch shelf desk chair stool door gate fence roof wall floor stair lift hoist sling brake wheel tyre tire pump hose tap sink drain bulb plug wire cable cord fuse lens tape glue rope hook nail screw bolt
             doc docs meds carer carers chair ramps pain pains tests forms clinic
             pill dose shot scan blood vein lung liver skin bone nurse ward cure heal faint dizzy sick rash cough sneeze fever flu ate eaten drank drunk slept woke awake wrote read drew drove rode flew swam sang rang
-            hope wish hate love like miss kiss cry laugh yell shout scream sigh yawn blink wave clap nod wink stare peek");
+            hope wish hate love like miss kiss cry laugh yell shout scream sigh yawn blink wave clap nod wink stare peek
+            afternoon allergy amazing annoyed annoying anybody appointment asleep attachment auntie awesome banana bandage bathroom battery bedroom bicycle birthday biscuit blanket boring borrow
+            borrowed bought bracelet bread breakfast brilliant broke broken brother browser bucket burger butter button candle careful caregiver careless carpet carrot catheter ceiling cereal charger
+            cheese chemist chicken chocolate christmas clean cleaned cleaning coffee comfortable comfy cooked cookie cookies cooking cousin cupboard curtain curtains cushion delivery dentist dinner
+            dirty doctor download drawer dropped dryer elevator email emails envelope evening everybody excited exciting finished fixed folder forget forgot forgotten freezer friday fridge garbage
+            garden gentle glasses gloves grandma grandpa grumpy hammer hamster happier headache headphones helped holiday hospital hugged hungry install itchy jacket jumper kettle keyboard kitchen
+            kitten knocked ladder laptop laughed laundry listened lovely lunch mattress medicine mice microphone microwave monday monitor morning mouse napkin necklace neighbor neighbors neighbour
+            neighbours nephew niece noisy noodles onion orange ordered oven painful pajamas parcel parcels parked parrot password pasta pharmacy physio picked pillow pills pizza plates please plugged
+            potato potatoes poured printer pulled puppy pushed pyjamas quickly quietly rabbit reboot recycling remember restart rubbish sandwich saturday scanner scared scissors scratched screen
+            screenshot screwdriver sending sent settings shoes shouted shower sister slippers slowly snack socks somebody someone sorry speaker speakers spilled spilt squirrel stairs stamp sticky
+            stopped strawberry sugar sunday supper surgery sweater sweet tablet tablets talking teacher texted thank thanks therapy thirsty thursday tidied toaster tomato tomatoes tomorrow tonight
+            towels traffic trash trousers tuesday typed typing umbrella uncle uncomfortable unplug update upload upset username vacation vacuum waiting walked walking wallet washing watched website
+            wednesday weekend wheelchair wiped wondering worried worrying yesterday yoghurt yogurt");
 
         /// <summary>In the dictionary, but nearly always a slip. (The model lists them only as pieces of longer words.)</summary>
         public static readonly HashSet<string> Odd = Set("bur ret ole dob");
@@ -77,6 +115,9 @@ namespace Punctual
             very really quite i'm we're they're he's she's it's i've we've i'll you'll we'll he'll she'll they'll don't can't won't didn't doesn't");
 
         public static readonly HashSet<string> LeadIns = Set("hi hey hello hiya so and but ok okay well yeah yes no nah lol omg oh wait sorry also anyway then now haha hmm um just wow btw morning mum mom dad");
+        /// <summary>Said before a sentence gets going, and always part of it.</summary>
+        public static readonly HashSet<string> Chuckles = Set("lol lmao haha hahaha hehe hmm um uh oh well ok okay yeah yep yes no nah wow anyway");
+        public static readonly HashSet<string> SmallAfterLeadIn = Set("after before when while if since because but and so the this that these those it it's they they're we we're you you're he he's she she's my your there there's what how why then now");
         public static readonly HashSet<string> Subjects = Set(@"
             i you he she it we they u ya there this that these those the a an my your his her our their its anyone anybody someone somebody everyone everybody
             anything something everything any all both either mum mom dad");
@@ -120,6 +161,9 @@ namespace Punctual
             "love", "lots of love", "best", "sincerely", "yours sincerely", "yours faithfully", "yours truly", "take care", "talk soon", "see you soon", "xx", "xxx", "x"
         };
 
+        /// <summary>Before "mr" at the end, and after it, these mean it's "me".</summary>
+        public static readonly HashSet<string> BeforeMe = Set("tell told to for with give gave let ask asked call called help helped show showed send sent text texted email emailed message of from at about like than on by and between behind near beside after before without let's letting make made got get see saw hear heard know knew remind reminded bring brought buy bought pay paid love loves miss missed trust believe join follow meet met thank forgive excuse hurt hurts bothers bother wake woke phone phoned ring");
+        public static readonly HashSet<string> AfterMe = Set("about that to a an the if when what where why how who which and or but so because for on in at with from of by tomorrow today tonight later now soon know please again too also up out off back over some any this these those your my his her their our it is was be do go have get see feel think want need as before after until first then i you he she we they him them not more something anything everything one two when's what's how's");
         public static readonly HashSet<string> Abbreviations = Set("mr mrs ms dr st prof etc vs no approx jr sr dept est tel ext inc ltd co fig pp vol");
 
         /// <summary>Words people often run together, with the usual spelling.</summary>

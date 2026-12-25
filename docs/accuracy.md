@@ -27,7 +27,7 @@ dotnet run -c Release --project tests\Punctual.Tests -- --report
 - **Slips onto the next key** (*daughrer* for *daughter*) were added after a tester pointed them out. The first version got 5 of 15, mostly by choosing rare words over common ones. That was fixed, and the second set was made to check it on slips it hadn't seen. Many of the misses that are left are slips that make another real word (*shoo* for *shop*), which a spell checker can't see.
 - **Asking.** When a short word could be several others, or is a rare word one key from a very common one (*dine*, *done*), Punctual leaves it and offers the choices as buttons. In 128 messages with no slips in them it didn't ask once. (It asked twice before a list of everyday short words was added.)
 - **They're small sets, and one writer wrote them.** Your own writing will differ. Unusual names, very long messages without any punctuation, dialect and technical words will do worse.
-- **There's no independent test yet**, and nobody has tried Punctual in daily use yet.
+- **There's no independent test yet**, and Punctual has only had a few days of real use, on one PC.
 - The spell checker is the one in Windows, tested on a PC with US English. Other PCs may have other English dictionaries.
 
 ## Why this model
@@ -220,7 +220,7 @@ Every one it got wrong:
 
 ## Slips made by a program
 
-**19 of 25** came out exactly as an accepted answer (76%).
+**20 of 25** came out exactly as an accepted answer (80%).
 
 | | Right | Missed | Wrong |
 |---|---|---|---|
@@ -231,11 +231,10 @@ Punctual asked about 2 words, and in **2** more sentences clicking a word it off
 
 | Kind of sentence | Exactly right |
 |---|---|
-| slip | 19 of 25 |
+| slip | 20 of 25 |
 
 Every one it got wrong:
 
-- Typed: `we had cinner in the garden`<br>Punctual: `We had canner in the garden.`<br>Wanted: `We had dinner in the garden.`
 - Typed: `what timw does the shoo open`<br>Punctual: `What time does the shoo open?`<br>Wanted: `What time does the shop open?`
 - Typed: `the pillow keeps slkpping down`<br>Punctual: `The pillow keeps slopping down.`<br>Wanted: `The pillow keeps slipping down.`
 - Typed: `vould you move the lamp a kittle`<br>Punctual: `Could you move the lamp a kittle?`<br>Wanted: `Could you move the lamp a little?`

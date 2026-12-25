@@ -29,6 +29,8 @@ namespace Punctual
         string Sure(string word);
         /// <summary>Forgets the words looked up so far, so none of what was typed is kept.</summary>
         void Forget();
+        /// <summary>While somebody is typing a paragraph, words already looked up are kept for the next look, or each would take longer than the last. Off forgets them.</summary>
+        void Keep(bool on) { }
     }
 
     /// <summary>Stands in when Windows has no English spell checker.</summary>
@@ -55,6 +57,14 @@ namespace Punctual
         public WindowsSpeller()
         {
             var langs = new List<string>();
+            // Made on a background thread, so that any thread can use it directly. Made on the window's thread, every look-up
+            // from another one would have to wait for the window.
+            System.Threading.Tasks.Task.Run(() => Open(langs)).Wait();
+            Languages = langs;
+        }
+
+        void Open(List<string> langs)
+        {
             try
             {
                 var f = (ISpellCheckerFactory)Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("7AB36653-1796-484B-BDFA-E74F1DB7C1DC")));
@@ -69,7 +79,6 @@ namespace Punctual
                 }
             }
             catch { }
-            Languages = langs;
         }
 
         public bool Available => _checkers.Count > 0;
@@ -84,7 +93,13 @@ namespace Punctual
             }
         }
 
-        public void Forget() { lock (_lock) _known.Clear(); }
+        readonly Dictionary<string, IReadOnlyList<string>> _suggested = new(StringComparer.Ordinal);
+        readonly Dictionary<string, string> _sure = new(StringComparer.Ordinal);
+        bool _keep;
+
+        public void Forget() { lock (_lock) if (!_keep || _known.Count > 200000) Clear(); }
+        public void Keep(bool on) { lock (_lock) { _keep = on; if (!on) Clear(); } }
+        void Clear() { _known.Clear(); _suggested.Clear(); _sure.Clear(); }
 
         bool Ask(string word)
         {
@@ -104,6 +119,8 @@ namespace Punctual
         {
             var r = new List<string>();
             lock (_lock)
+            {
+                if (_suggested.TryGetValue(word, out var had)) return had;
                 foreach (var c in _checkers)
                     try
                     {
@@ -118,12 +135,18 @@ namespace Punctual
                         foreach (var x in Read(s)) if (!r.Contains(x)) r.Add(x);
                     }
                     catch { }
+                _suggested[word] = r;
+            }
             return r;
         }
 
         public string Sure(string word)
         {
-            lock (_lock)
+            lock (_lock) return _sure.TryGetValue(word, out var had) ? had : _sure[word] = AskSure(word);
+        }
+
+        string AskSure(string word)
+        {
                 foreach (var c in _checkers)
                     try
                     {

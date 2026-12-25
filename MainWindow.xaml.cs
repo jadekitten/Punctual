@@ -11,6 +11,7 @@
 // General Public License (LICENSE file) for more details, or <https://www.gnu.org/licenses/>.
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -28,17 +29,21 @@ namespace Punctual
 {
     public partial class MainWindow : Window
     {
-        const int HotkeyId = 0x5001;
+        const int HotkeyId = 0x5001, OnOffId = 0x5002;
         static AppSettings S => App.Settings;
 
         readonly TextGrabber _grabber;
+        readonly AutoRunner _auto;
+        System.Windows.Forms.ToolStripMenuItem _trayAuto, _trayOn;
+        System.Drawing.Icon _iconOn, _iconOff;
         HwndSource _src;
         System.Windows.Forms.NotifyIcon _tray;
         OfferWindow _offer;
         UndoBar _undoBar;
         FloatButton _float;
         LastChange _last;
-        bool _capturingHotkey, _showing, _shuttingDown, _busy, _hotkeyOk = true;
+        DateTime _finished;
+        bool _capturingHotkey, _capturingOnOff, _onOffOk = true, _showing, _shuttingDown, _busy, _hotkeyOk = true;
 
         static readonly string[] Examples =
         {
@@ -57,17 +62,27 @@ namespace Punctual
                 WindowStartupLocation = WindowStartupLocation.Manual;
                 Left = -20000; Top = 0;
             }
-            _grabber = new TextGrabber(new WindowsDesk(Dispatcher));
-            Icon = IconHelper.ToImageSource(IconHelper.MakeIcon(64));
-            HeaderIcon.Source = IconHelper.ToImageSource(IconHelper.MakeIcon(128));
+            var desk = new WindowsDesk(Dispatcher);
+            _grabber = new TextGrabber(desk);
+            _auto = new AutoRunner(desk, () => S, () => App.Tidier);
+            _auto.Changed += (win, typed, now) => Dispatcher.BeginInvoke(new Action(() => _last = new LastChange { Target = _grabber.Followed(win, typed, now), Original = typed, Used = now }));
+            ShowDay(true);
             AbleWareLogo.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{(Theme.IsDark ? "able-ware-logo-dark-128.png" : "able-ware-logo-128.png")}"));
 
             MakeSegments(TakePanel, new (int, string)[] { (0, "The paragraph I'm in"), (1, "Everything in the box") }, "With nothing selected, take: ",
                 v => v == 0 ? "Just the paragraph or message line the cursor is in" : "All the text in the box. Handy for short messages; Punctual takes up to 10,000 characters", v => S.WholeBox = v == 1);
+            MakeSegments(HowPanel, new (int, string)[] { (0, "Change it straight away"), (1, "Show me first") }, "When I press it: ",
+                v => v == 0 ? "The tidied text goes in at once, in the app you're typing in. Press the shortcut again, or click Undo, to get your own words back" : "A window shows the tidied text. Nothing changes until you press Enter or click Use this", v => S.ShowFirst = v == 1);
             MakeSegments(SizePanel, new (int, string)[] { (15, "Small"), (18, "Medium"), (24, "Large"), (32, "Very large") }, "Text size in the offer: ", v => "Text size in the offer window", v => S.TextSize = v);
             MakeSegments(UndoPanel, new (int, string)[] { (5, "5 s"), (10, "10 s"), (30, "30 s"), (120, "2 min") }, "Undo stays for: ", v => $"The Undo message stays for {(v == 120 ? "2 minutes" : v + " seconds")} after you use a suggestion", v => S.UndoSeconds = v);
             Help.AddCardButtons(this, HelpContent.Topics, OpenHelp);
+            MakeSegments(PausePanel, new (int, string)[] { (1000, "1 s"), (2000, "2 s"), (4000, "4 s"), (8000, "8 s") }, "Finish the sentence after a pause of: ", v => $"Once you've stopped typing for {v / 1000} second{(v == 1000 ? "" : "s")}, Punctual takes the sentence as finished and adds its full stop or question mark", v => S.AutoPauseMs = v);
             WordsBox.Text = string.Join("\r\n", S.MyWords);
+            _practice = new Random().Next(Learning.Practice.Length);
+            PracticeText.Text = Learning.Practice[_practice];
+            SlipsBox.Text = string.Join("\r\n", S.Slips);
+            ShowHabits();
+            SkipBox.Text = string.Join("\r\n", S.AutoSkip);
             ShowSettings();
             TryBox.PreviewKeyDown += (_, e) => { if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control) { e.Handled = true; Tidy_Click(null, null); } };
 
@@ -84,6 +99,7 @@ namespace Punctual
             new WindowInteropHelper(this).EnsureHandle();
             MakeTray();
             ShowFloat();
+            if (!App.TestMode) _auto.Start(() => _shuttingDown, () => _busy || _offer != null);      // does nothing until Tidy as I type is on
             if (App.ScreenshotPath != null) Loaded += async (_, __) => await TakeScreenshot();
         }
 
@@ -92,16 +108,60 @@ namespace Punctual
         /// <summary>Looks at the text in the app in front, and offers a tidier version. Started by the shortcut or the floating button.</summary>
         async void OfferFromApp()
         {
-            if (_busy) return;
+            if (_busy || !S.On) return;
             if (_offer != null) { _offer.Activate(); return; }
+            // A shaky double press shouldn't undo what the first press just did.
+            if (!S.ShowFirst && (DateTime.UtcNow - _finished).TotalMilliseconds < 700) return;
             // In Punctual's own box, no need to go round by Windows.
             if (IsActive) { if (TryBox.IsKeyboardFocused) Tidy_Click(null, null); return; }
             _busy = true;
             GrabResult g;
-            try { g = await Task.Run(() => _grabber.Grab(S.WholeBox)); }
+            try { g = await Task.Run(() => { lock (_auto.Gate) return _grabber.Grab(S.WholeBox); }); }
             catch (Exception ex) { g = new GrabResult { Problem = "Sorry, Punctual couldn't read the text here: " + ex.Message }; }
             finally { _busy = false; }
-            ShowOffer(g.Target, g.Problem);
+            if (S.ShowFirst) ShowOffer(g.Target, g.Problem);
+            else if (g.Target == null) ShowBar(new StraightResult { Problem = true, Message = g.Problem });
+            else ChangeNow(g.Target);
+        }
+
+        /// <summary>Puts the tidied text in without asking first. A small bar says what happened, and never takes the keyboard.</summary>
+        async void ChangeNow(IOfferTarget target)
+        {
+            if (_busy) return;
+            _busy = true;
+            CloseUndoBar();
+            var last = _last;
+            var options = S.Options();
+            StraightResult r;
+            try
+            {
+                r = await Task.Run(() =>
+                {
+                    lock (_auto.Gate)
+                    {
+                        if (_auto.WhatWasTyped(target.Text) is string own) last = new LastChange { Original = own, Used = target.Text };
+                        var x = Straight.Run(target, App.Tidier, options, last);
+                        if (x.PutBack) _auto.PutBack(last.Original); else if (x.Tidied != null) _auto.Tidied(x.Tidied);
+                        return x;
+                    }
+                });
+            }
+            catch (Exception ex) { r = new StraightResult { Problem = true, Message = "Sorry, that didn't work: " + ex.Message }; }
+            finally { _busy = false; _finished = DateTime.UtcNow; }
+            if (_shuttingDown) return;
+            if (r.ShowOffer) { ShowOffer(target, null); return; }
+            if (r.PutBack) _last = null;
+            else if (r.Change != null) _last = r.Change;
+            ShowBar(r);
+        }
+
+        void ShowBar(StraightResult r)
+        {
+            CloseUndoBar();
+            var bar = _undoBar = new UndoBar(r);
+            bar.Undone += () => { WordsBack(); TryNote.Text = "Your own words are back."; };
+            bar.Closed += (_, __) => { if (_undoBar == bar) _undoBar = null; };
+            bar.Show();
         }
 
         void ShowOffer(IOfferTarget target, string problem)
@@ -111,14 +171,11 @@ namespace Punctual
             _offer = new OfferWindow(target, problem, _last);
             _offer.HelpWanted += OpenHelp;
             _offer.SettingsChanged += ShowSettings;
-            _offer.Undone += () => { _last = null; TryNote.Text = "Your own words are back."; };
+            _offer.Undone += () => { WordsBack(); TryNote.Text = "Your own words are back."; };
             _offer.Used += c =>
             {
                 _last = c;
-                _undoBar = new UndoBar(c);
-                _undoBar.Undone += () => { _last = null; TryNote.Text = "Your own words are back."; };
-                _undoBar.Closed += (_, __) => _undoBar = null;
-                _undoBar.Show();
+                ShowBar(new StraightResult { Message = "Done.", Change = c });
             };
             _offer.Closed += (_, __) =>
             {
@@ -134,12 +191,26 @@ namespace Punctual
             if (!App.TestMode) _offer.Activate();
         }
 
+        /// <summary>After an undo: forget the change, and don't tidy that paragraph again as you type.</summary>
+        void WordsBack()
+        {
+            var c = _last; _last = null;
+            if (c != null) Task.Run(() => { lock (_auto.Gate) _auto.PutBack(c.Original); });
+        }
+
         void CloseUndoBar() { var b = _undoBar; _undoBar = null; b?.Close(); }
 
         /// <summary>The practice box in this window.</summary>
         sealed class TryTarget : IOfferTarget
         {
             readonly TextBox _box; string _now;
+            public bool CanSwap => true;
+            public string Swap(string now, string with) => _box.Dispatcher.Invoke(() =>
+            {
+                if (_box.Text != now) return "The text in the box has changed since, so it was left alone.";
+                _now = with; _box.Text = with; _box.CaretIndex = with.Length;
+                return null;
+            });
             public TryTarget(TextBox box)
             {
                 _box = box; Text = box.Text;
@@ -163,7 +234,7 @@ namespace Punctual
             if (string.IsNullOrWhiteSpace(TryBox.Text)) { TryNote.Text = "Type something in the box first, or click Put in an example."; return; }
             if (TryBox.Text.Length > Tidier.MaxLength) { TryNote.Text = $"That's a lot of text. Punctual takes up to {Tidier.MaxLength:N0} characters at a time."; return; }
             TryNote.Text = "";
-            ShowOffer(new TryTarget(TryBox), null);
+            if (S.ShowFirst) ShowOffer(new TryTarget(TryBox), null); else ChangeNow(new TryTarget(TryBox));
         }
 
         void Example_Click(object sender, RoutedEventArgs e)
@@ -180,6 +251,7 @@ namespace Punctual
 
         // ---------------- Settings ----------------
 
+        string OnOffText => S.OnOffVk == 0 ? "None" : KeyNames.Combo(S.OnOffVk, S.OnOffMods);
         string HotkeyText => KeyNames.Combo(S.HotkeyVk, S.HotkeyMods);
 
         void MakeSegments(Panel panel, (int Value, string Label)[] choices, string prefix, Func<int, string> tip, Action<int> set)
@@ -198,11 +270,29 @@ namespace Punctual
         {
             _showing = true;
             void Pick(Panel p, int v) { foreach (ToggleButton b in p.Children) b.IsChecked = (int)b.Tag == v; }
-            Pick(TakePanel, S.WholeBox ? 1 : 0); Pick(SizePanel, S.TextSize); Pick(UndoPanel, S.UndoSeconds);
+            Pick(TakePanel, S.WholeBox ? 1 : 0); Pick(HowPanel, S.ShowFirst ? 1 : 0); Pick(SizePanel, S.TextSize); Pick(UndoPanel, S.UndoSeconds);
             SpellingSwitch.IsChecked = S.Spelling;
             EndStopSwitch.IsChecked = S.EndStop;
             USwitch.IsChecked = S.UMeansI;
+            StuckSwitch.IsChecked = S.StuckKeys;
             FloatSwitch.IsChecked = S.FloatingButton;
+            LearnSwitch.IsChecked = S.Learn;
+            LearnPanel.Visibility = S.Learn ? Visibility.Visible : Visibility.Collapsed;
+            LearnSpellingNote.Visibility = S.Spelling ? Visibility.Collapsed : Visibility.Visible;
+            AutoSwitch.IsChecked = S.Auto;
+            SpaceSwitch.IsChecked = S.AutoSpace;
+            if (_trayAuto != null) { _trayAuto.Checked = S.Auto; _trayAuto.Enabled = S.On; }
+            OnSwitch.IsChecked = S.On;
+            string state = S.On ? "Punctual is on" : "Punctual is off";
+            if (OnText.Text != state) OnText.Text = state;
+            if (_tray != null)
+            {
+                _tray.Icon = S.On ? _iconOn ??= IconHelper.MakeIcon(32) : _iconOff ??= IconHelper.MakeIcon(32, false);
+                _tray.Text = S.On ? "Punctual" : "Punctual (off)";
+                _trayOn.Checked = S.On;
+            }
+            OnOffButton.Content = _capturingOnOff ? "Press the keys…" : OnOffText;
+            Pick(PausePanel, S.AutoPauseMs);
             TraySwitch.IsChecked = S.CloseToTray;
             StartupSwitch.IsChecked = Autostart.IsEnabled;
             HotkeyButton.Content = _capturingHotkey ? "Press the keys…" : HotkeyText;
@@ -211,7 +301,12 @@ namespace Punctual
             SpellingSwitch.IsEnabled = App.Speller.Available;
             string how = _hotkeyOk && S.HotkeyVk != 0 ? $"While typing in another app, press {HotkeyText}" + (S.FloatingButton ? ", or click the floating button." : ".")
                 : S.FloatingButton ? "While typing in another app, click the floating button." : "Choose a shortcut or switch on the floating button below.";
+            if (!S.On) how = "It won't look at or change anything in your other apps.";
             if (HowText.Text != how) HowText.Text = how;
+            string more = "To switch it back on, click the switch above" + (_onOffOk && S.OnOffVk != 0 ? $" or press {OnOffText} in any app" : "") + ". Your settings are just as you left them. Tidy this still works in the box below.";
+            HowMore.Text = !S.On ? more : (S.Auto ? "Tidy as I type is on, so your text is also tidied as you go. " : "") + (S.ShowFirst
+                ? "A small window shows a tidier version. Press Enter to use it, or Esc to keep yours. Nothing changes unless you say so, and Undo brings your own words back."
+                : "Your text is tidied right where it is. To get your own words back, press it again or click Undo. If you'd rather look before anything changes, choose Show me first below.");
             _showing = false;
         }
 
@@ -221,11 +316,29 @@ namespace Punctual
             S.Spelling = SpellingSwitch.IsChecked == true;
             S.EndStop = EndStopSwitch.IsChecked == true;
             S.UMeansI = USwitch.IsChecked == true;
+            S.StuckKeys = StuckSwitch.IsChecked == true;
+            S.Learn = LearnSwitch.IsChecked == true;
             S.FloatingButton = FloatSwitch.IsChecked == true;
             S.CloseToTray = TraySwitch.IsChecked == true;
+            S.Auto = AutoSwitch.IsChecked == true;
+            S.AutoSpace = SpaceSwitch.IsChecked == true;
             Store.Save(S);
             ShowSettings();
             ShowFloat();
+        }
+
+        void On_Changed(object sender, RoutedEventArgs e) { if (!_showing) SetOn(OnSwitch.IsChecked == true, false); }
+
+        /// <summary>Switches all of Punctual on or off. Off, it lets go of its shortcut, so other apps can use those keys.</summary>
+        void SetOn(bool on, bool say)
+        {
+            if (S.On == on) return;
+            S.On = on;
+            Store.Save(S);
+            if (!on) { _offer?.Close(); CloseUndoBar(); }
+            RegisterHotkey();          // shows the settings too
+            ShowFloat();
+            if (say) ShowBar(new StraightResult { Message = on ? "Punctual is on." : "Punctual is off." + (_onOffOk && S.OnOffVk != 0 ? $" Press {OnOffText} to switch it back on." : "") });
         }
 
         void Words_Changed(object sender, TextChangedEventArgs e)
@@ -236,23 +349,141 @@ namespace Punctual
             Store.Save(S);
         }
 
+        // ---------------- Learn my typing ----------------
+
+        int _practice;
+
+        void Teach_Click(object sender, RoutedEventArgs e) => Teach();
+        void Meant_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { Teach(); e.Handled = true; } }
+        void Practice_Click(object sender, RoutedEventArgs e) => LearnPractice();
+        void Practice_KeyDown(object sender, KeyEventArgs e) { if (e.Key == Key.Enter) { LearnPractice(); e.Handled = true; } }
+        void SkipSentence_Click(object sender, RoutedEventArgs e) { NextSentence(); LearnNote.Text = ""; }
+
+        void Teach()
+        {
+            if (string.IsNullOrWhiteSpace(CameOutBox.Text) || string.IsNullOrWhiteSpace(MeantBox.Text)) { LearnNote.Text = "Fill in both boxes first: how it came out, and what you meant."; return; }
+            if (!Learn(CameOutBox.Text, MeantBox.Text)) return;
+            CameOutBox.Text = ""; MeantBox.Text = "";
+            CameOutBox.Focus();
+        }
+
+        void LearnPractice()
+        {
+            if (string.IsNullOrWhiteSpace(PracticeBox.Text)) { LearnNote.Text = "Type the sentence in the box first."; return; }
+            Learn(PracticeBox.Text, PracticeText.Text);
+            NextSentence();
+            PracticeBox.Focus();
+        }
+
+        void NextSentence()
+        {
+            _practice = (_practice + 1) % Learning.Practice.Length;
+            PracticeText.Text = Learning.Practice[_practice];
+            PracticeBox.Text = "";
+        }
+
+        /// <summary>Adds the slips between the two, says what was learned, and returns false if there was nothing in it.</summary>
+        bool Learn(string typed, string meant)
+        {
+            // "The" typed with a capital in the box still means "the". "Tuesday" and "Ruby" keep theirs.
+            var found = Learning.Compare(typed, meant).Select(p => p.Meant.Skip(1).All(c => !char.IsUpper(c)) && App.Speller.Knows(p.Meant.ToLowerInvariant()) ? p with { Meant = p.Meant.ToLowerInvariant() } : p).ToList();
+            // In a sentence, "car" for "cat" may be a slip once, but "car" is mostly just "car". On its own, the person means it.
+            bool one = typed.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Length == 1;
+            var real = one ? new List<Slipped>() : found.Where(p => App.Speller.Knows(p.Typed)).ToList();
+            var take = found.Except(real).ToList();
+            string left = real.Count == 0 ? "" : $" Not learned, because it's a real word you may also mean: {string.Join(", ", real.Select(p => p.Typed))}. To be asked about one each time, teach it by itself.";
+            if (take.Count == 0)
+            {
+                LearnNote.Text = real.Count > 0 ? left.Trim() : "No slips in that one, so there was nothing to learn.";
+                return real.Count > 0;
+            }
+            var all = Learning.Read(S.Slips.Concat(take.Select(p => p.ToString()))).Select(p => p.ToString()).ToList();
+            if (all.Count > Learning.MaxPairs) { LearnNote.Text = $"The list is full, at {Learning.MaxPairs:N0} lines. Delete some you don't need first."; return false; }
+            SlipsBox.Text = string.Join("\r\n", all);      // saves it too
+            SlipsBox.ScrollToEnd();
+            LearnNote.Text = "Learned: " + string.Join(", ", take.Select(p => $"{p.Typed} means {p.Meant}")) + "." + left;
+            return true;
+        }
+
+        void Slips_Changed(object sender, TextChangedEventArgs e)
+        {
+            var slips = Learning.Read(SlipsBox.Text.Split('\n')).Take(Learning.MaxPairs).Select(p => p.ToString()).ToList();
+            if (slips.SequenceEqual(S.Slips)) return;
+            S.Slips = slips;
+            Store.Save(S);
+            ShowHabits();
+        }
+
+        void ShowHabits()
+        {
+            string habits = new Habits(Learning.Read(S.Slips)).Describe();
+            HabitsText.Text = S.Slips.Count == 0 ? "Nothing yet. Each line will show how a word came out, then what you meant: rge = the."
+                : (S.Slips.Count == 1 ? "1 word." : $"{S.Slips.Count:N0} words.") + (habits.Length > 0 ? $" Habits it has noticed: {habits}." : " When the same slip turns up in a few of them, it learns the habit too.");
+            ForgetButton.IsEnabled = S.Slips.Count > 0;
+        }
+
+        void Forget_Click(object sender, RoutedEventArgs e)
+        {
+            if (!App.TestMode && MessageBox.Show(this, "Forget everything Punctual has learned about your typing? This can't be undone.", "Punctual", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            SlipsBox.Text = "";
+            LearnNote.Text = "Forgotten.";
+        }
+
+        void Skip_Changed(object sender, TextChangedEventArgs e)
+        {
+            var apps = SkipBox.Text.Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+            if (apps.SequenceEqual(S.AutoSkip)) return;
+            S.AutoSkip = apps;
+            Store.Save(S);
+        }
+
+        /// <summary>A menu of the programs that have a window open, to add one to the list.</summary>
+        void AddSkip_Click(object sender, RoutedEventArgs e)
+        {
+            var menu = new ContextMenu { PlacementTarget = AddSkipButton, Placement = PlacementMode.Bottom };
+            var names = System.Diagnostics.Process.GetProcesses().Where(p => { try { return p.MainWindowHandle != IntPtr.Zero && p.Id != Environment.ProcessId; } catch { return false; } })
+                .Select(p => p.ProcessName).Distinct(StringComparer.OrdinalIgnoreCase).Where(n => !AutoRunner.Skipped(n, S.AutoSkip)).OrderBy(n => n).ToList();
+            foreach (var n in names)
+            {
+                var item = new MenuItem { Header = n.Replace("_", "__"), MinHeight = 36, ToolTip = $"Don't tidy as I type in {n}" };
+                AutomationProperties.SetName(item, n);
+                item.Click += (_, __) => SkipBox.Text = (SkipBox.Text.TrimEnd() + "\r\n" + n).Trim();
+                menu.Items.Add(item);
+            }
+            if (names.Count == 0) menu.Items.Add(new MenuItem { Header = "No other apps are open", IsEnabled = false });
+            menu.IsOpen = true;
+        }
+
         void ShowFloat()
         {
-            if (S.FloatingButton && _float == null)
+            if (S.FloatingButton && S.On && _float == null)
             {
                 _float = new FloatButton();
                 _float.Clicked += OfferFromApp;
                 _float.Show();
             }
-            else if (!S.FloatingButton && _float != null) { _float.Close(); _float = null; }
+            else if (!(S.FloatingButton && S.On) && _float != null) { _float.Close(); _float = null; }
         }
 
         // ---------------- Shortcut ----------------
 
+        void Capture(bool onOff)
+        {
+            if (_capturingHotkey || _capturingOnOff) RegisterHotkey();
+            _capturingHotkey = !onOff; _capturingOnOff = onOff;
+            if (_src != null) { Native.UnregisterHotKey(_src.Handle, HotkeyId); Native.UnregisterHotKey(_src.Handle, OnOffId); }
+        }
+
+        void OnOff_Click(object sender, RoutedEventArgs e)
+        {
+            Capture(true);
+            OnOffNote.Text = "Press the keys you want. Backspace removes it, Esc cancels.";
+            ShowSettings();
+        }
+
         void Hotkey_Click(object sender, RoutedEventArgs e)
         {
-            _capturingHotkey = true;
-            if (_src != null) Native.UnregisterHotKey(_src.Handle, HotkeyId);
+            Capture(false);
             HotkeyNote.Text = "Press the keys you want. Esc cancels.";
             ShowSettings();
         }
@@ -260,11 +491,13 @@ namespace Punctual
         void Window_PreviewKeyDown(object sender, KeyEventArgs e)
         {
             var key = e.Key == Key.System ? e.SystemKey : e.Key;
-            if (key == Key.F1 && !_capturingHotkey) { e.Handled = true; OpenHelp(Help.ForFocus(this) ?? "start"); return; }
-            if (!_capturingHotkey) return;
+            bool onOff = _capturingOnOff, capturing = _capturingHotkey || onOff;
+            if (key == Key.F1 && !capturing) { e.Handled = true; OpenHelp(Help.ForFocus(this) ?? "start"); return; }
+            if (!capturing) return;
             e.Handled = true;
             if (key is Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.LeftShift or Key.RightShift or Key.LWin or Key.RWin) return;
-            _capturingHotkey = false;
+            _capturingHotkey = _capturingOnOff = false;
+            if (onOff && (key is Key.Back or Key.Delete) && Keyboard.Modifiers == ModifierKeys.None) { S.OnOffVk = 0; Store.Save(S); RegisterHotkey(); return; }
             if (key == Key.Escape) { RegisterHotkey(); return; }
             int vk = KeyInterop.VirtualKeyFromKey(key), mods = 0;
             var m = Keyboard.Modifiers;
@@ -275,22 +508,31 @@ namespace Punctual
             if ((mods == 0 || mods == (int)Native.MOD_SHIFT) && !KeyNames.SafeAlone(vk))
             {
                 RegisterHotkey();
-                HotkeyNote.Text = $"{KeyNames.Combo(vk, mods)} would be taken away from your typing. Add Ctrl or Alt, or use an F key, Pause, Insert or Scroll Lock.";
+                (onOff ? OnOffNote : HotkeyNote).Text = $"{KeyNames.Combo(vk, mods)} would be taken away from your typing. Add Ctrl or Alt, or use an F key, Pause, Insert or Scroll Lock.";
                 return;
             }
-            S.HotkeyVk = vk; S.HotkeyMods = mods;
+            if (onOff ? vk == S.HotkeyVk && mods == S.HotkeyMods : vk == S.OnOffVk && mods == S.OnOffMods)
+            {
+                RegisterHotkey();
+                (onOff ? OnOffNote : HotkeyNote).Text = $"{KeyNames.Combo(vk, mods)} is Punctual's other shortcut. Please pick another.";
+                return;
+            }
+            if (onOff) { S.OnOffVk = vk; S.OnOffMods = mods; } else { S.HotkeyVk = vk; S.HotkeyMods = mods; }
             Store.Save(S);
             RegisterHotkey();
         }
 
         void RegisterHotkey()
         {
-            if (App.TestMode) HotkeyNote.Text = App.ScreenshotPath != null ? "Works in any app." : "(Test mode: shortcut not registered.)";
+            if (App.TestMode) OnOffNote.Text = HotkeyNote.Text = App.ScreenshotPath != null ? "Works in any app." : "(Test mode: shortcut not registered.)";
             else if (_src != null)
             {
                 Native.UnregisterHotKey(_src.Handle, HotkeyId);
-                _hotkeyOk = S.HotkeyVk != 0 && Native.RegisterHotKey(_src.Handle, HotkeyId, (uint)S.HotkeyMods | Native.MOD_NOREPEAT, (uint)S.HotkeyVk);
-                HotkeyNote.Text = _hotkeyOk ? "Works in any app." : "Another program already uses this shortcut. Please pick another.";
+                Native.UnregisterHotKey(_src.Handle, OnOffId);
+                _hotkeyOk = !S.On || S.HotkeyVk != 0 && Native.RegisterHotKey(_src.Handle, HotkeyId, (uint)S.HotkeyMods | Native.MOD_NOREPEAT, (uint)S.HotkeyVk);
+                _onOffOk = S.OnOffVk == 0 || Native.RegisterHotKey(_src.Handle, OnOffId, (uint)S.OnOffMods | Native.MOD_NOREPEAT, (uint)S.OnOffVk);
+                OnOffNote.Text = S.OnOffVk == 0 ? "Click to choose one." : _onOffOk ? "Works in any app." : "Another program already uses this shortcut. Please pick another.";
+                HotkeyNote.Text = !S.On ? "Punctual is off, so this does nothing for now." : _hotkeyOk ? "Works in any app." : "Another program already uses this shortcut. Please pick another.";
             }
             ShowSettings();
         }
@@ -298,6 +540,7 @@ namespace Punctual
         IntPtr WndProc(IntPtr hwnd, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
             if (msg == Native.WM_HOTKEY && w.ToInt32() == HotkeyId) { handled = true; OfferFromApp(); }
+            if (msg == Native.WM_HOTKEY && w.ToInt32() == OnOffId) { handled = true; SetOn(!S.On, true); }
             return IntPtr.Zero;
         }
 
@@ -320,14 +563,41 @@ namespace Punctual
             if (App.TestMode) return;
             var menu = new System.Windows.Forms.ContextMenuStrip();
             menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Open Punctual", null, (_, __) => ShowFromTray()));
+            _trayOn = new System.Windows.Forms.ToolStripMenuItem("Punctual is on", null, (_, __) => SetOn(!S.On, false)) { Checked = S.On };
+            menu.Items.Add(_trayOn);
+            _trayAuto = new System.Windows.Forms.ToolStripMenuItem("Tidy as I type", null, (_, __) => { S.Auto = !S.Auto; Store.Save(S); ShowSettings(); }) { Checked = S.Auto };
+            menu.Items.Add(_trayAuto);
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Quit Punctual", null, (_, __) => App.Quit()));
-            _tray = new System.Windows.Forms.NotifyIcon { Icon = IconHelper.MakeIcon(32), Text = "Punctual", ContextMenuStrip = menu, Visible = true };
+            _tray = new System.Windows.Forms.NotifyIcon { Icon = IconHelper.MakeIcon(32, S.On), Text = S.On ? "Punctual" : "Punctual (off)", ContextMenuStrip = menu, Visible = true };
             _tray.MouseClick += (_, ev) => { if (ev.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray(); };
         }
 
+        /// <summary>Puts on the Christmas hat and snow, or takes them off again.</summary>
+        void ShowDay(bool first = false)
+        {
+            bool was = Festive.Day, now = Festive.Look();
+            if (first || was != now)
+            {
+                Icon = IconHelper.ToImageSource(IconHelper.MakeIcon(64));
+                HeaderIcon.Source = IconHelper.ToImageSource(IconHelper.MakeIcon(128));
+                HeaderIcon.Width = HeaderIcon.Height = now ? 44 : 34;
+                _iconOn = _iconOff = null;
+                if (!first) ShowSettings();      // the tray icon too
+                if (now) Strapline.Text = "Merry Christmas! Type however is easiest, and Punctual puts in the punctuation and capitals.";
+                else if (!first) Strapline.Text = "Type however is easiest. Punctual puts in the punctuation and capitals.";
+            }
+            bool moving = SystemParameters.ClientAreaAnimation;      // Windows' own setting for people who'd rather things kept still
+            SnowButton.Visibility = now && moving ? Visibility.Visible : Visibility.Collapsed;
+            SnowButton.Content = S.Snow ? "Stop the snow" : "Let it snow";
+            SnowLayer.On = now && moving && S.Snow;
+        }
+
+        void Snow_Click(object sender, RoutedEventArgs e) { S.Snow = !S.Snow; Store.Save(S); ShowDay(); }
+
         public void ShowFromTray()
         {
+            ShowDay();
             Show();
             if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
             Activate();
@@ -343,7 +613,7 @@ namespace Punctual
                 {
                     S.SeenTrayTip = true;
                     Store.Save(S);
-                    _tray.ShowBalloonTip(6000, "Punctual is still running", $"{(_hotkeyOk ? HotkeyText + " still works. " : "")}Click the Punctual icon by the clock to open it, or right-click it to quit.", System.Windows.Forms.ToolTipIcon.Info);
+                    _tray.ShowBalloonTip(6000, "Punctual is still running", $"{(_hotkeyOk && S.On ? HotkeyText + " still works. " : "")}Click the Punctual icon by the clock to open it, or right-click it to quit.", System.Windows.Forms.ToolTipIcon.Info);
                 }
                 return;
             }
@@ -365,7 +635,7 @@ namespace Punctual
         void Cleanup()
         {
             _shuttingDown = true;
-            if (_src != null) Native.UnregisterHotKey(_src.Handle, HotkeyId);
+            if (_src != null) { Native.UnregisterHotKey(_src.Handle, HotkeyId); Native.UnregisterHotKey(_src.Handle, OnOffId); }
             RemoveTray();
             if (!App.TestMode) Store.Save(S);
         }
@@ -393,10 +663,27 @@ namespace Punctual
             {
                 TryBox.Text = "hi sam thanks for the lift yesterday it realy helped are you free on friday i dont have to be home til six";
                 if (App.HelpShotTopic == "offer-window-ask") TryBox.Text = "is rge kettle on, my tea wasn't dine";
-                S.Spelling = true;
+                S.Spelling = S.ShowFirst = true;
                 Tidy_Click(null, null);
                 await Task.Delay(800);
                 root = (FrameworkElement)_offer.Content;
+            }
+            else if (App.HelpShotTopic == "learn-card")
+            {
+                S.Learn = S.Spelling = true;
+                S.Slips = new System.Collections.Generic.List<string> { "rge = the", "kittle = little", "peopke = people" };
+                SlipsBox.Text = string.Join("\r\n", S.Slips);
+                ShowSettings(); ShowHabits();
+                await Task.Delay(500);
+                root = (FrameworkElement)LearnPanel.Parent;
+            }
+            else if (App.HelpShotTopic == "undo-bar")
+            {
+                TryBox.Text = "she pwws at the door evry morning";
+                S.Spelling = true;
+                Tidy_Click(null, null);
+                await Task.Delay(1500);
+                root = (FrameworkElement)_undoBar.Content;
             }
             else if (App.HelpShotTopic != null)
             {
