@@ -41,7 +41,7 @@ Everyone's slips are different, so you can teach Punctual yours. Type how a word
 
 ### On Christmas Day
 
-Open Punctual on 25 December, and its icon wears a Santa hat while snow falls in its window. A button stops the snow, and there's none if animations are switched off in Windows.
+On 25 December, Punctual's icon wears a Santa hat and snow falls in its window. It all goes by itself at midnight. A button stops the snow, and there's none if animations are switched off in Windows.
 
 ### On and off
 

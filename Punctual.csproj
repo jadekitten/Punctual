@@ -17,7 +17,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <!-- ONNX Runtime is a native library: pack it inside the single exe. -->
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <Product>Punctual</Product>
     <Authors>Sara Drew (jadekitten)</Authors>
     <Company>Able-Ware</Company>

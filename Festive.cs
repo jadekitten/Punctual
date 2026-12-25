@@ -13,14 +13,16 @@ namespace Punctual
     {
         public static bool IsChristmas(DateTime d) => d.Month == 12 && d.Day == 25;
 
-        /// <summary>Set when Punctual starts and each time its window is opened.</summary>
+        static readonly DateTime Started = DateTime.Now;
+
+        /// <summary>Kept up to date while Punctual runs, so it changes at midnight.</summary>
         public static bool Day { get; private set; }
 
         public static bool Look()
         {
             var now = DateTime.Now;
-            // The tests choose their own date. The real app always uses the clock.
-            if (App.TestMode && DateTime.TryParse(Environment.GetEnvironmentVariable("PUNCTUAL_DATE"), System.Globalization.CultureInfo.InvariantCulture, out var pretend)) now = pretend;
+            // The tests choose their own date, and the clock runs on from there. The real app always uses the clock.
+            if (App.TestMode && DateTime.TryParse(Environment.GetEnvironmentVariable("PUNCTUAL_DATE"), System.Globalization.CultureInfo.InvariantCulture, out var pretend)) now = pretend + (now - Started);
             return Day = IsChristmas(now);
         }
     }

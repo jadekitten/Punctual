@@ -44,7 +44,7 @@ You can practise in the Try it here box in Punctual's window first.
 
 **Why is there a hat on the icon, and snow?**
 
-It must be Christmas Day! If you open Punctual on 25 December, its icon wears a Santa hat and snow falls in its window. Click Stop the snow at the top if you'd rather it kept still. If animations are switched off in Windows, there's no snow. The hat goes the next time you open Punctual after Christmas.
+It must be Christmas Day! On 25 December, Punctual's icon wears a Santa hat and snow falls in its window. Click Stop the snow at the top if you'd rather it kept still. If animations are switched off in Windows, there's no snow. It all goes by itself at midnight.
 
 
 ## Switching Punctual on and off

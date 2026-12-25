@@ -32,7 +32,7 @@ namespace Punctual
                 "Want Punctual out of the way for a while? Press Ctrl+Alt+J, or use the switch at the top of its window. See Switching Punctual on and off.",
                 "You can practise in the Try it here box in Punctual's window first.",
                 "Q: Why is there a hat on the icon, and snow?",
-                "It must be Christmas Day! If you open Punctual on 25 December, its icon wears a Santa hat and snow falls in its window. Click Stop the snow at the top if you'd rather it kept still. If animations are switched off in Windows, there's no snow. The hat goes the next time you open Punctual after Christmas."),
+                "It must be Christmas Day! On 25 December, Punctual's icon wears a Santa hat and snow falls in its window. Click Stop the snow at the top if you'd rather it kept still. If animations are switched off in Windows, there's no snow. It all goes by itself at midnight."),
             new HelpTopic("onoff", "Switching Punctual on and off",
                 "The switch at the top of Punctual's window turns all of it on or off. You can also press Ctrl+Alt+J in any app, or right-click Punctual's icon by the clock and choose Punctual is on.",
                 "While it's off, Punctual doesn't look at or change anything in your other apps: the shortcut does nothing, Tidy as I type stops and the floating button is hidden. The icon by the clock turns grey. Tidy this still works in Punctual's own window.",

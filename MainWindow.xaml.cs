@@ -67,6 +67,9 @@ namespace Punctual
             _auto = new AutoRunner(desk, () => S, () => App.Tidier);
             _auto.Changed += (win, typed, now) => Dispatcher.BeginInvoke(new Action(() => _last = new LastChange { Target = _grabber.Followed(win, typed, now), Original = typed, Used = now }));
             ShowDay(true);
+            _day = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(App.TestMode ? 1 : 60) };
+            _day.Tick += (_, __) => ShowDay();
+            _day.Start();
             AbleWareLogo.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{(Theme.IsDark ? "able-ware-logo-dark-128.png" : "able-ware-logo-128.png")}"));
 
             MakeSegments(TakePanel, new (int, string)[] { (0, "The paragraph I'm in"), (1, "Everything in the box") }, "With nothing selected, take: ",
@@ -572,6 +575,8 @@ namespace Punctual
             _tray = new System.Windows.Forms.NotifyIcon { Icon = IconHelper.MakeIcon(32, S.On), Text = S.On ? "Punctual" : "Punctual (off)", ContextMenuStrip = menu, Visible = true };
             _tray.MouseClick += (_, ev) => { if (ev.Button == System.Windows.Forms.MouseButtons.Left) ShowFromTray(); };
         }
+
+        System.Windows.Threading.DispatcherTimer _day;      // looks at the date once a minute
 
         /// <summary>Puts on the Christmas hat and snow, or takes them off again.</summary>
         void ShowDay(bool first = false)

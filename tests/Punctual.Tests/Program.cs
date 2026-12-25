@@ -1187,6 +1187,27 @@ static class Program
             catch (Exception ex) { Check(false, "Christmas window: " + ex.Message); }
             finally { try { p.Kill(); p.WaitForExit(5000); } catch { } }
         }
+        // Left open over midnight, both ways.
+        foreach (var (from, snows) in new[] { ("2026-12-25 23:59:50", true), ("2026-12-24 23:59:50", false) })
+        {
+            File.Delete(Path.Combine(scratch, "settings.json"));
+            var psi = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Punctual.exe"), "--test") { UseShellExecute = false };
+            psi.Environment["PUNCTUAL_SETTINGS_DIR"] = scratch;
+            psi.Environment["PUNCTUAL_DATE"] = from;
+            var p = Process.Start(psi);
+            try
+            {
+                AutomationElement In(string id) => Now("Punctual", p)?.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+                bool Merry() => In("Strapline")?.Current.Name.StartsWith("Merry Christmas!") == true;
+                bool moving = System.Windows.SystemParameters.ClientAreaAnimation;
+                Wait(() => In("Strapline"));
+                Check(Merry() == snows && (In("SnowButton") != null) == (snows && moving), $"ten seconds before midnight ({from[..10]}): {(snows ? "hat and snow" : "nothing yet")}");
+                for (int i = 0; i < 30 && Merry() == snows; i++) Thread.Sleep(500);
+                Check(Merry() != snows && (In("SnowButton") != null) == (!snows && moving), snows ? "…at midnight they go by themselves" : "…at midnight they come by themselves");
+            }
+            catch (Exception ex) { Check(false, "midnight: " + ex.Message); }
+            finally { try { p.Kill(); p.WaitForExit(5000); } catch { } }
+        }
         try { Directory.Delete(scratch, true); } catch { }
     }
 
