@@ -106,7 +106,7 @@
                 <Border Style="{StaticResource Card}" local:Help.Topic="auto" Margin="0,14,0,0">
                     <StackPanel>
                         <TextBlock Text="Tidy as I type" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="No shortcut needed: Punctual tidies each word after you press space, and finishes the sentence when you pause. It only changes words you typed while it was on, and changes its mind if you carry on with the sentence."/>
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="No shortcut needed: Punctual tidies each word after you press space, and finishes the sentence when you pause. It leaves older text alone, and changes its mind if you carry on with the sentence."/>
                         <DockPanel Margin="0,12,0,0">
                             <CheckBox x:Name="AutoSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
                                       AutomationProperties.Name="Tidy my text as I type, in every app that allows it" ToolTip="Punctual tidies your text as you go. While this is on, it looks at the paragraph you're typing in. Press the shortcut to get your own words back."/>
@@ -117,6 +117,11 @@
                             <CheckBox x:Name="SpaceSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
                                       AutomationProperties.Name="Check after each word, when I press space" ToolTip="On: words are tidied as you finish them. Off: Punctual waits until you pause, so the text moves about less."/>
                             <TextBlock Text="Check after each word, when I press space" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                        </DockPanel>
+                        <DockPanel Margin="0,10,0,0">
+                            <CheckBox x:Name="EarlierSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="Setting_Changed" Unchecked="Setting_Changed" VerticalAlignment="Top"
+                                      AutomationProperties.Name="When I switch it on, tidy the paragraph I've already started too" ToolTip="On: switch Punctual on part-way through a message, and it also tidies the paragraph the cursor is at the end of. Off: it only tidies what you type after switching it on."/>
+                            <TextBlock Text="When I switch it on, tidy the paragraph I've already started too" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
                         </DockPanel>
                         <DockPanel Margin="0,12,0,0">
                             <TextBlock Text="Finish the sentence after" DockPanel.Dock="Left" Width="150" VerticalAlignment="Center" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
@@ -135,6 +140,36 @@
                         <TextBlock Style="{StaticResource Muted}" Margin="0,2,28,0" TextWrapping="Wrap" Text="Names, slang or anything else that Punctual should always write exactly this way, and never respell. One on each line."/>
                         <TextBox x:Name="WordsBox" Margin="0,10,0,0" MinHeight="72" MaxHeight="200" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" TextChanged="Words_Changed"
                                  AutomationProperties.Name="My words, one on each line" ToolTip="One word on each line, written the way you want it, for example: Aoife"/>
+                        <TextBlock x:Name="WordsHidden" Style="{StaticResource Muted}" Margin="0,10,0,0" TextWrapping="Wrap" Visibility="Collapsed" Text="Your words are hidden. Punctual still uses them. Type your password to see or change them."/>
+                        <StackPanel x:Name="WordsButtons" Orientation="Horizontal" Margin="0,8,0,0">
+                            <Button x:Name="HideWordsButton" Style="{StaticResource BtnBase}" Content="Hide behind a password" Click="HideWords_Click" MinHeight="42" Margin="0,0,8,0" ToolTip="Keeps this list out of sight until you type a password. Punctual carries on using the words."/>
+                            <Button x:Name="ChangePasswordButton" Style="{StaticResource GhostButton}" Content="Change password" Click="ChangePassword_Click" MinHeight="42" Margin="0,0,8,0" ToolTip="Choose another password for this list"/>
+                            <Button x:Name="NoPasswordButton" Style="{StaticResource GhostButton}" Content="Take the password off" Click="NoPassword_Click" MinHeight="42" ToolTip="Shows this list to anyone who opens this window again. Your words stay."/>
+                        </StackPanel>
+                        <StackPanel x:Name="PasswordPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock x:Name="PasswordLabel" Style="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <Grid Margin="0,6,0,0">
+                                <PasswordBox x:Name="PasswordHidden" MinHeight="42" VerticalContentAlignment="Center" KeyDown="Password_KeyDown" AutomationProperties.Name="Password for My words" ToolTip="Any length, and any characters. Capitals count."/>
+                                <TextBox x:Name="PasswordShown" MinHeight="42" VerticalContentAlignment="Center" KeyDown="Password_KeyDown" SpellCheck.IsEnabled="False" AutomationProperties.Name="Password for My words" ToolTip="Any length, and any characters. Capitals count."/>
+                            </Grid>
+                            <DockPanel Margin="0,10,0,0">
+                                <CheckBox x:Name="ShowPasswordSwitch" DockPanel.Dock="Left" Style="{StaticResource Switch}" Checked="ShowPassword_Changed" Unchecked="ShowPassword_Changed" AutomationProperties.Name="Show the password as I type it" ToolTip="On: you can read what you're typing. Off: it shows dots."/>
+                                <TextBlock Text="Show the password as I type it" VerticalAlignment="Center" Margin="10,1,0,0" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="PasswordOkButton" Style="{StaticResource PrimaryButton}" Content="Show my words" ToolTip="Or press Enter" Click="PasswordOk_Click" MinHeight="42" Margin="0,0,8,0"/>
+                                <Button x:Name="PasswordCancelButton" Style="{StaticResource GhostButton}" Content="Cancel" Click="PasswordCancel_Click" MinHeight="42" Margin="0,0,8,0" ToolTip="Leave it as it was"/>
+                                <Button x:Name="ForgotButton" Style="{StaticResource GhostButton}" Content="I've forgotten it" Click="Forgot_Click" MinHeight="42" ToolTip="Punctual can't tell you the password, but you can start a new list"/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <StackPanel x:Name="ForgotPanel" Margin="0,10,0,0" Visibility="Collapsed">
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Text="Punctual doesn't keep the password itself, so it can't tell you what it was. You can start again without one, but that deletes every word in this list for good."/>
+                            <WrapPanel Margin="0,10,0,0">
+                                <Button x:Name="KeepWordsButton" Style="{StaticResource PrimaryButton}" Content="Keep my words" Click="KeepWords_Click" MinHeight="42" Margin="0,0,8,0" ToolTip="Go back and try the password again"/>
+                                <Button x:Name="DeleteWordsButton" Style="{StaticResource BtnBase}" Content="Delete the list and the password" Click="DeleteWords_Click" MinHeight="42" ToolTip="Empties My words and takes the password off. This can't be undone."/>
+                            </WrapPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="WordsNote" Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
                     </StackPanel>
                 </Border>
 

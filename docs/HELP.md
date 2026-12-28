@@ -140,13 +140,19 @@ Switch this on, and Punctual tidies your text as you go, with no shortcut to pre
 
 In a chat, give it a moment before you press Enter. A message you send straight away may go before Punctual has finished it.
 
+**When I switch it on, tidy the paragraph I've already started too**
+
+This is on to begin with. Switch it off, and Punctual only tidies what you type after switching it on.
+
+While it's on, Punctual also tidies the paragraph you've already started, as long as the cursor is at the end of it. With the on and off shortcut, that happens straight away in the box you're typing in. With a switch in Punctual's window or by the clock, it happens once you type a little more there, if that's within two minutes. Paragraphs above it stay as they are; the usual shortcut tidies those one at a time.
+
 **To get your own words back**
 
 With the cursor still at the end of that text, press the shortcut. Your own words come back, and Punctual leaves that paragraph alone from then on, until you press the shortcut again.
 
 **What it leaves alone**
 
-- Anything that was there before you started typing, and anything you paste.
+- Anything that was there before you started typing, unless you've just switched Punctual on there, and anything you paste.
 - Anything you've gone back and changed by hand, and what comes before it. New words after it are still tidied.
 - Password boxes, address bars, search boxes and other short boxes it recognises.
 - Text that seems to be in another language.
@@ -176,6 +182,18 @@ While it's on, Punctual reads the paragraph you're typing in. It doesn't record 
 Words to always write exactly this way: names (Aoife), brands, slang, short forms you like. Put one on each line, with the capitals you want.
 
 Punctual then gives them those capitals, never suggests another spelling for them, and with spelling switched on, corrects small slips in them (Mariposs becomes Mariposa). That includes names with capitals inside, such as YouTube. Windows doesn't know every name, so if spelling is on, add the less common names you use.
+
+**Hide behind a password**
+
+If other people use or see your screen, you can keep this list out of sight. Click Hide behind a password, choose one, and press Enter. Punctual carries on using your words. To see or change them, type the password. They're hidden again when you close Punctual's window or click Hide them now.
+
+**If you forget the password**
+
+Punctual can't tell you what it was. Click I've forgotten it to start a new list. That deletes the words in the old one, so keep a note of the password somewhere safe.
+
+**How private is it?**
+
+It keeps people from reading the list in this window or in Punctual's settings file, where the words are encrypted by Windows and the password is never stored. It isn't a safe: someone who can use your Windows account and knows computers well could still get at the words, and they'll see one if Punctual writes it into your text. The list in Learn my typing isn't hidden.
 
 
 ## Learn my typing

@@ -28,7 +28,7 @@ namespace Punctual
     /// <summary>
     /// Follows one paragraph while it's being typed. It remembers what the person really typed, apart from what Punctual
     /// made of it, so each new look starts from their own words: a full stop put in at a pause goes again if they carry on.
-    /// It only ever works on words typed while it was watching. What was there before, was pasted, or was gone back into and
+    /// It works on words typed while it was watching, and on the paragraph in hand when the person switches it on. What else was there before, was pasted, or was gone back into and
     /// corrected by hand is settled: it stays as it is, and only what's typed after it is tidied.
     /// </summary>
     public sealed class AutoTyping
@@ -37,7 +37,7 @@ namespace Punctual
         const int JustStarted = 12;
         const int MaxTail = 1500, MinWords = 3;
 
-        sealed class State { public string Text; public List<Piece> Pieces; public bool Off, Fresh, Word; public int Settled; public HashSet<string> Done; }
+        sealed class State { public string Text; public List<Piece> Pieces; public bool Off, Fresh, Word, Whole; public int Settled; public HashSet<string> Done; }
 
         State _s;
         string _field;
@@ -70,6 +70,15 @@ namespace Punctual
                 if (_before.Count > 6) _before.RemoveAt(0);
             }
             _s = null; _field = null;
+        }
+
+        /// <summary>It was switched on with this paragraph there already, which is asking for all of it to be tidied.</summary>
+        /// <param name="now">Straight away. Otherwise once something more is typed there.</param>
+        public void TakeAll(bool now)
+        {
+            if (_s == null) return;
+            _s = New(_s.Text, false); _s.Fresh = _s.Word = _s.Whole = now;
+            if (now) TextAt = 0;          // no need to wait for a pause
         }
 
         /// <summary>Forgets everything, when this is switched off.</summary>
@@ -113,7 +122,7 @@ namespace Punctual
             _s.Settled = Math.Min(_s.Settled, k);
             _s.Pieces = Cut(_s.Pieces, k);
             if (text.Length > k) _s.Pieces.Add(new Piece(text.Substring(k), ChangeKind.None, text.Substring(k)));
-            _s.Text = text; _s.Fresh = _s.Word = true;
+            _s.Text = text; _s.Fresh = _s.Word = true; _s.Whole = false;
         }
 
         /// <summary>The first k characters of what's on the screen, still knowing what was typed for them.</summary>
@@ -154,15 +163,25 @@ namespace Punctual
             if (typed.Length > MaxTail || pause && few && !(shortToo && (words == 2 || typed.EndsWith(' ')))) return null;
             if (!tidier.LooksEnglish(typed, options.MyWords)) return null;
             var r = tidier.Tidy(typed, options);
-            if (!pause || few) r = NoEnd(r);
+            // Just switched on: they may be in the middle of a sentence, or this may be a hint in an empty box.
+            if (!pause || few || _s.Whole) r = NoEnd(r);
             if (_s.Settled > 0) r = After(r, _s.Settled);
+            // An emoji among words that were there already: leave what's before it, rather than all of it.
+            if (typed == _s.Text)
+            {
+                int first = Same(_s.Text, r.Text), last = _s.Text.Length - 1;
+                while (last >= first && !Awkward(_s.Text[last])) last--;
+                if (last >= first && last + 1 > _s.Settled) { _s.Settled = last + 1; r = After(r, _s.Settled); }
+            }
             // If it was like this before and the person changed it, they didn't want it.
             if (r.Text == _s.Text || _s.Done.Contains(r.Text)) return null;
             int k = Same(_s.Text, r.Text);
             // Backspace takes emoji and some accents apart differently from app to app: don't go back over them.
-            if (_s.Text.Skip(k).Concat(r.Text.Skip(k)).Any(c => char.IsSurrogate(c) || char.IsControl(c) || c is '\u200D' or '\uFE0F' || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark)) return null;
+            if (_s.Text.Skip(k).Concat(r.Text.Skip(k)).Any(Awkward)) return null;
             return new TailEdit { Back = _s.Text.Length - k, Type = r.Text.Substring(k), Result = r };
         }
+
+        static bool Awkward(char c) => char.IsSurrogate(c) || char.IsControl(c) || c is '\u200D' or '\uFE0F' || char.GetUnicodeCategory(c) is System.Globalization.UnicodeCategory.NonSpacingMark or System.Globalization.UnicodeCategory.SpacingCombiningMark;
 
         /// <summary>The same with the first n characters just as they are.</summary>
         static TidyResult After(TidyResult r, int n)
@@ -250,12 +269,28 @@ namespace Punctual
             t.Start();
         }
 
+        /// <summary>How long after switching on the first paragraph still counts as the one in hand.</summary>
+        const int InHand = 120000;
+        sealed class Request { public IntPtr Win; public bool Here; public long At; }
+        volatile Request _asking; Request _all;
+
+        /// <summary>The person has just switched this on: the paragraph they're in is to be tidied too, not only what comes next.</summary>
+        /// <param name="here">With the keys, in the app in front: tidy it now. Otherwise wait until they type somewhere.</param>
+        public void SwitchedOn(bool here)
+        {
+            var win = here ? _desk.Foreground() : IntPtr.Zero;
+            here = win != IntPtr.Zero && !_desk.IsOurs(win);
+            _asking = new Request { Here = here, Win = here ? win : IntPtr.Zero, At = _desk.Clock() };
+        }
+
         void Remember(bool on) { if (on == _kept) return; _kept = on; _tidier()?.Keep(on); }
 
         /// <summary>One look. Reads nothing unless a key or the mouse was used since the last one.</summary>
         public void Step()
         {
             var s = _settings();
+            if (Interlocked.Exchange(ref _asking, null) is { } asked) { _typing.Forget(); _expect = null; _all = s.AutoEarlier ? asked : null; _again = true; }
+            if (_all != null && _desk.Clock() - _all.At > InHand) _all = null;
             uint tick = _desk.LastInput(); long pointer = _desk.Pointer();
             bool moved = !_any || tick != _tick, mouse = _any && pointer != _pointer;
             // Moving the mouse isn't typing: it mustn't put off a pause, or the end of a word.
@@ -266,7 +301,8 @@ namespace Punctual
             bool pause = paused && settled && _asked != tick, space = s.AutoSpace && settled && _looked != act;
             if (idle > 60000) Remember(false);
             if (!moved && !pause && !space && _expect == null && !_again) return;
-            _again = false;
+            // Some apps take a moment before they can be read.
+            _again = _all != null && _all.Here && _desk.Clock() - _all.At < 3000;
             _tick = tick; _any = true;
             if (settled) _looked = act;
 
@@ -292,6 +328,7 @@ namespace Punctual
             }
             string had = _typing.Now;
             _typing.See(field, text, atEnd, _desk.Clock());
+            if (_all != null && atEnd && (!_all.Here || _all.Win == win)) { _typing.TakeAll(_all.Here); _all = null; _again = false; }
             // Typed while the mouse was moving too: give the app its moment to show the rest.
             if (mouse && _typing.Now != had) { _act = tick; if (unchecked((uint)_desk.Clock() - tick) < Settled) return; }
             if (text.Trim().Length == 0) Remember(false);

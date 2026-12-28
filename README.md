@@ -31,7 +31,7 @@ To look before anything changes, set **When I press it** to **Show me first**. A
 
 ### Tidy as I type
 
-Switch this on, and there's nothing to press. Punctual tidies each word after you press space, and adds the full stop or question mark when you pause. If you carry on, it changes its mind to fit. It only touches words you typed while it was on, keeps anything you've corrected by hand just as you left it, and stays out of any app you list. Press the shortcut to get your own words back. It's off to begin with, and works in apps that share their text with Windows.
+Switch this on, and there's nothing to press. Punctual tidies each word after you press space, and adds the full stop or question mark when you pause. If you carry on, it changes its mind to fit. It only touches words you typed while it was on, and the paragraph you're in when you switch it on (you can turn that part off). It keeps anything you've corrected by hand just as you left it, and stays out of any app you list. Press the shortcut to get your own words back. It's off to begin with, and works in apps that share their text with Windows.
 
 ### Learn my typing
 
@@ -47,7 +47,7 @@ On 25 December, Punctual's icon wears a Santa hat and snow falls in its window. 
 
 One switch turns all of Punctual on or off: at the top of its window, from its icon by the clock, or with **Ctrl+Alt+J** in any app. While it's off, it doesn't look at or change anything in your other apps, and the icon turns grey. Your settings stay as they are.
 
-If the shortcut is awkward, choose another (a single key such as F8 works), or switch on a small button that stays on top, so you can click instead. The offer's text can be made bigger. Add names and slang to **My words**, and Punctual will always write them your way.
+If the shortcut is awkward, choose another (a single key such as F8 works), or switch on a small button that stays on top, so you can click instead. The offer's text can be made bigger. Add names and slang to **My words**, and Punctual will always write them your way. If you share your screen or PC, you can hide that list behind a password.
 
 The full guide is in [docs/HELP.md](docs/HELP.md), and in the app: press F1 anywhere.
 

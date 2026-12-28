@@ -700,6 +700,42 @@ static class Program
         Type(d, a, " today sorry"); Pass(d, a, 3000);
         Eq(d.Doc, "i cant come today sorry", "after an undo, it doesn't do the same again");
 
+        // Switched on part-way through: that's asking for what's there already, too.
+        (SlowApp, AutoRunner) Late(string doc, bool here) { var q = New(); q.Item1.Doc = doc; q.Item1.Caret = doc.Length; q.Item2.SwitchedOn(here); return q; }
+        (d, a) = Late("i dont know if hes comign on friday", true); Pass(d, a, 600);
+        Eq(d.Doc, "I don't know if he's coming on Friday", "switched on with the keys: what's already there is tidied at once");
+        Eq(a.WhatWasTyped(d.Doc), "i dont know if hes comign on friday", "…and undo still knows how it was");
+        Pass(d, a, 5000); Check(d.Bursts == 1, "…once");
+        Type(d, a, " but i will aks him"); Pass(d, a, 2600);
+        Eq(d.Doc.Replace(",", ""), "I don't know if he's coming on Friday but I will ask him.", "…and it carries on from there");
+        (d, a) = Late("i dont know if hes comign on friday", false); Pass(d, a, 5000);
+        Check(d.Bursts == 0, "switched on in its own window: nothing changes until something is typed");
+        Type(d, a, " but "); Pass(d, a, 300);
+        Eq(d.Doc.Replace(",", ""), "I don't know if he's coming on Friday but ", "…and then the whole paragraph is tidied");
+        (d, a) = Late("first line i wrote\nhow are you doing sam i dont", true); Pass(d, a, 600);
+        Check(d.Doc.StartsWith("first line i wrote\nHow are you"), "…only the paragraph the cursor is in: " + d.Doc);
+        (d, a) = Late("i dont know why this is here", true); d.Caret = 4; Pass(d, a, 4000);
+        Check(d.Bursts == 0, "cursor in the middle: it waits");
+        d.Do(() => d.Caret = d.Doc.Length); Pass(d, a, 600);
+        Eq(d.Doc, "I don't know why this is here", "…until the cursor is at the end");
+        (d, a) = Late("i dont mind \U0001F600 but i cant come", true); Pass(d, a, 600);
+        Eq(d.Doc, "i dont mind \U0001F600 but I can't come", "with an emoji in it: what comes after the emoji is tidied");
+        {
+            var o = On(); Check(o.AutoEarlier, "tidying what's already there is on to begin with"); o.AutoEarlier = false;
+            foreach (bool here in new[] { true, false })
+            {
+                (d, a) = New(o); d.Doc = "an old note i wrote before without any marks"; d.Caret = d.Doc.Length; a.SwitchedOn(here); Pass(d, a, 5000);
+                Check(d.Bursts == 0, "…with that switched off, switching Punctual on changes nothing");
+                Type(d, a, " and i dont mind"); Pass(d, a, 3000);
+                Check(d.Doc.StartsWith("an old note i wrote before without any marks") && d.Doc.EndsWith("I don't mind."), "…and only what's typed after is tidied: " + d.Doc);
+            }
+        }
+        (d, a) = Late("Write a message", true); Pass(d, a, 5000); Check(d.Bursts == 0, "a hint in an empty box isn't typed into it");
+        (d, a) = Late("an old note i wrote before without any marks", false); d.Short = true; Pass(d, a, 500); d.Time += 130000; d.Short = false; d.Do(() => { });
+        Pass(d, a, 300); Type(d, a, " and i dont mind"); Pass(d, a, 3000);
+        Check(d.Doc.StartsWith("an old note i wrote before"), "long after switching on, old text is left alone again: " + d.Doc);
+        (d, a) = Late("hunter2 is mine i think", true); d.Password = true; Pass(d, a, 3000); Check(d.Bursts == 0, "a password box is still never read");
+
         // Only what was typed while it was watching.
         (d, a) = New(); d.Doc = "an old note i wrote before without any marks"; d.Caret = d.Doc.Length;
         Pass(d, a, 300); Type(d, a, " and i dont mind"); Pass(d, a, 3000);
@@ -1043,6 +1079,26 @@ static class Program
         }
     }
 
+    /// <summary>A message typed in the hidden Firefox while Punctual is off, and then it's switched on.</summary>
+    static void FirefoxSwitchedOn(IntPtr w, string what)
+    {
+        foreach (bool here in new[] { true, false })
+        {
+            var d = new FoxDesk(w); var s = new AppSettings { Auto = true, Spelling = true, On = false }; bool stop = false;
+            var a = new AutoRunner(d, () => s, () => _t); a.Trouble = x => d.Log.Add(x.ToString()); a.Start(() => stop, () => false);
+            foreach (char c in "i dont know if hes comign on friday") { lock (d) d.Press(c); Thread.Sleep(40); }
+            Thread.Sleep(700); int looked = d.Reads;
+            a.SwitchedOn(here); s.On = true; Thread.Sleep(here ? 2500 : 1500); int bursts = d.Bursts;
+            if (!here) foreach (char c in " ok ") { lock (d) d.Press(c); Thread.Sleep(150); }
+            Thread.Sleep(here ? 500 : 3500); stop = true; Thread.Sleep(300); lock (a.Gate) { }
+            string now = ""; try { FirefoxField.Focused(w).Typing(out now, out _); } catch { }
+            Check(looked == 0 && bursts == (here ? 1 : 0) && now.StartsWith("I don't know if he's coming on Friday"), $"switched on part-way, {what}, {(here ? "with the keys" : "in its window, then typing on")}: '{now}'");
+            if (!now.StartsWith("I don't")) foreach (var l in d.Log.TakeLast(20)) Console.WriteLine("       " + l);
+            for (int i = 0; i < now.Length + 2; i++) { d.Press('\b'); Thread.Sleep(8); }
+            Thread.Sleep(500);
+        }
+    }
+
     /// <summary>A blank Firefox of its own, with no connection to the internet.</summary>
     static void FirefoxApp(string dir, string page)
     {
@@ -1069,7 +1125,7 @@ static class Program
                 for (int i = 0; i < 24 && !(f != null && f.HasText); i++) { Thread.Sleep(300); f = FirefoxField.Focused(w); }
                 Check(f != null && f.HasText, $"Firefox, {what}: found");
                 if (f == null || !f.HasText) continue;
-                if (hash is "#t" or "#u" or "#v") { FirefoxTyping(w, what); continue; }
+                if (hash is "#t" or "#u" or "#v") { FirefoxSwitchedOn(w, what); FirefoxTyping(w, what); continue; }
                 Thread.Sleep(300);
                 var sw = Stopwatch.StartNew(); f = FirefoxField.Focused(w); bool ok = f.Typing(out string t, out bool end); long ms = sw.ElapsedMilliseconds;
                 string para = hash switch { "#a" => "how are you ", "#b" => "are you there ", "#c" => "stop in the middle", _ => "" };
@@ -1344,7 +1400,7 @@ static class Program
             Toggle(In(main, "USwitch"));
             Toggle(In(main, "StuckSwitch"));
             Toggle(In(main, "AutoSwitch"));
-            Toggle(In(main, "SpaceSwitch"));
+            Toggle(In(main, "SpaceSwitch")); Toggle(In(main, "EarlierSwitch"));
             Check(Value(In(main, "SkipBox")).Contains("devenv"), "the list of apps to stay out of starts with ones for writing code");
             SetValue(In(main, "SkipBox"), "notepad\r\nwinword.exe");
             Thread.Sleep(300);
@@ -1352,8 +1408,36 @@ static class Program
             var s = Store.Load();
             Check(s.Spelling && !s.ShowFirst && !s.EndStop && s.UMeansI && s.StuckKeys && s.MyWords.SequenceEqual(new[] { "Aoife", "eBay" }), $"settings are saved straight away, and load again (spelling {s.Spelling}, full stop {s.EndStop}, words {string.Join("/", s.MyWords)})");
             Check(s.On && s.OnOffVk == 0x4A && s.OnOffVk != s.HotkeyVk, "…Punctual is on, with its own on/off shortcut");
-            Check(s.Auto && !s.AutoSpace && s.AutoSkip.SequenceEqual(new[] { "notepad", "winword.exe" }), "…the Tidy as I type ones too");
+            Check(s.Auto && !s.AutoSpace && !s.AutoEarlier && s.AutoSkip.SequenceEqual(new[] { "notepad", "winword.exe" }), "…the Tidy as I type ones too");
             string saved = File.ReadAllText(Path.Combine(scratch, "settings.json"));
+            // My words, behind a password. This one is made up for the test.
+            {
+                const string pass = "Teapot 9";
+                string File1() => File.ReadAllText(Path.Combine(scratch, "settings.json"));
+                AutomationElement Find(string id) => main.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, id));
+                void Press(string id) { ((InvokePattern)In(main, id).GetCurrentPattern(InvokePattern.Pattern)).Invoke(); Thread.Sleep(400); }
+                Check(saved.Contains("Aoife") && Find("PasswordShown") == null, "without a password, My words are there to see");
+                Press("HideWordsButton"); SetValue(In(main, "PasswordShown"), pass); Press("PasswordOkButton");
+                Check(Find("WordsBox") == null && Find("WordsHidden") != null, "with a password, the list isn't in the window");
+                Check(!File1().Contains("Aoife") && !File1().Contains(pass), "…and neither the words nor the password can be read in the settings file");
+                s = Store.Load();
+                Check(s.WordsLocked && s.MyWords.SequenceEqual(new[] { "Aoife", "eBay" }) && s.Options().MyWords.Count == 2, "…but Punctual still has them to work with, after a restart too");
+                Toggle(In(main, "ShowPasswordSwitch")); SetValue(In(main, "PasswordShown"), "teapot 9"); Press("PasswordOkButton");
+                Check(Find("WordsBox") == null && In(main, "WordsNote").Current.Name.StartsWith("That isn't the password"), "the wrong password: " + In(main, "WordsNote").Current.Name);
+                SetValue(In(main, "PasswordShown"), pass); Press("PasswordOkButton");
+                Check(Value(In(main, "WordsBox")).Replace("\r\n", "/") == "Aoife/eBay", "the right one shows the list");
+                SetValue(In(main, "WordsBox"), "Aoife\r\neBay\r\nZofia"); Thread.Sleep(300); Press("HideWordsButton");
+                Check(Find("WordsBox") == null && !File1().Contains("Zofia") && Store.Load().MyWords.Contains("Zofia"), "words added there are kept, and hidden again with one click");
+                Press("ForgotButton"); Check(Find("PasswordOkButton") == null && Find("DeleteWordsButton") != null, "forgotten: it says what that means first");
+                Press("KeepWordsButton"); Check(Store.Load().MyWords.Count == 3 && Find("WordsBox") == null, "…and changing your mind keeps the words");
+                Toggle(In(main, "ShowPasswordSwitch")); SetValue(In(main, "PasswordShown"), pass); Press("PasswordOkButton"); Press("NoPasswordButton");
+                Check(File1().Contains("Zofia") && !Store.Load().WordsLocked && Find("WordsBox") != null, "taking the password off keeps the words");
+                Press("HideWordsButton"); SetValue(In(main, "PasswordShown"), pass); Press("PasswordOkButton"); Press("ForgotButton"); Press("DeleteWordsButton");
+                Check(Store.Load() is { WordsLocked: false } gone && gone.MyWords.Count == 0 && Value(In(main, "WordsBox")) == "", "starting again empties the list and takes the password off");
+                var moved = new AppSettings { WordsLock = WordLock.Make(pass), SealedWords = "bm90IG91cnM=" }; Store.Save(moved); moved = Store.Load();
+                Check(moved.WordsUnreadable && moved.SealedWords == "bm90IG91cnM=", "words sealed by another Windows account aren't thrown away");
+                Check(WordLock.Make(pass) != WordLock.Make(pass) && WordLock.Fits(pass, WordLock.Make(pass)) && !WordLock.Fits("", WordLock.Make(pass)) && !WordLock.Fits(pass, "damaged"), "the password is kept only as a salted hash");
+            }
             Check(s.Learn && s.Slips.SequenceEqual(new[] { "grenshop = greenshop" }), "what was taught is saved as pairs");
             Check(!saved.Contains("wslked") && !saved.Contains("she w", StringComparison.OrdinalIgnoreCase), "…never the sentence, and nothing it was told to forget");
             Check(!saved.Contains("friday", StringComparison.OrdinalIgnoreCase) && !saved.Contains("agree"), "…with nothing that was typed in them");

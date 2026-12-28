@@ -80,7 +80,8 @@ namespace Punctual
             MakeSegments(UndoPanel, new (int, string)[] { (5, "5 s"), (10, "10 s"), (30, "30 s"), (120, "2 min") }, "Undo stays for: ", v => $"The Undo message stays for {(v == 120 ? "2 minutes" : v + " seconds")} after you use a suggestion", v => S.UndoSeconds = v);
             Help.AddCardButtons(this, HelpContent.Topics, OpenHelp);
             MakeSegments(PausePanel, new (int, string)[] { (1000, "1 s"), (2000, "2 s"), (4000, "4 s"), (8000, "8 s") }, "Finish the sentence after a pause of: ", v => $"Once you've stopped typing for {v / 1000} second{(v == 1000 ? "" : "s")}, Punctual takes the sentence as finished and adds its full stop or question mark", v => S.AutoPauseMs = v);
-            WordsBox.Text = string.Join("\r\n", S.MyWords);
+            ShowWords();
+            IsVisibleChanged += (_, __) => { if (!IsVisible && _wordsOpen) { _wordsOpen = false; ShowWords(); } };      // hidden again once the window is closed
             _practice = new Random().Next(Learning.Practice.Length);
             PracticeText.Text = Learning.Practice[_practice];
             SlipsBox.Text = string.Join("\r\n", S.Slips);
@@ -284,6 +285,7 @@ namespace Punctual
             LearnSpellingNote.Visibility = S.Spelling ? Visibility.Collapsed : Visibility.Visible;
             AutoSwitch.IsChecked = S.Auto;
             SpaceSwitch.IsChecked = S.AutoSpace;
+            EarlierSwitch.IsChecked = S.AutoEarlier;
             if (_trayAuto != null) { _trayAuto.Checked = S.Auto; _trayAuto.Enabled = S.On; }
             OnSwitch.IsChecked = S.On;
             string state = S.On ? "Punctual is on" : "Punctual is off";
@@ -323,8 +325,10 @@ namespace Punctual
             S.Learn = LearnSwitch.IsChecked == true;
             S.FloatingButton = FloatSwitch.IsChecked == true;
             S.CloseToTray = TraySwitch.IsChecked == true;
+            if (AutoSwitch.IsChecked == true && !S.Auto) _auto.SwitchedOn(false);
             S.Auto = AutoSwitch.IsChecked == true;
             S.AutoSpace = SpaceSwitch.IsChecked == true;
+            S.AutoEarlier = EarlierSwitch.IsChecked == true;
             Store.Save(S);
             ShowSettings();
             ShowFloat();
@@ -336,6 +340,7 @@ namespace Punctual
         void SetOn(bool on, bool say)
         {
             if (S.On == on) return;
+            if (on) _auto.SwitchedOn(say);          // before it starts looking
             S.On = on;
             Store.Save(S);
             if (!on) { _offer?.Close(); CloseUndoBar(); }
@@ -346,10 +351,100 @@ namespace Punctual
 
         void Words_Changed(object sender, TextChangedEventArgs e)
         {
+            if (!WordsInView || _fillingWords) return;
             var words = WordsBox.Text.Split('\n').Select(w => w.Trim()).Where(w => w.Length > 0).Distinct().ToList();
             if (words.SequenceEqual(S.MyWords)) return;
             S.MyWords = words;
             Store.Save(S);
+        }
+
+        // ---------------- My words, behind a password ----------------
+
+        enum Asking { Nothing, New, Unlock, Forgot }
+        bool _wordsOpen, _fillingWords;
+        Asking _asking;
+        bool WordsInView => !S.WordsLocked || _wordsOpen;
+
+        /// <summary>Shows the list, or only that there is one. While it's hidden, the words aren't in the window at all.</summary>
+        void ShowWords(Asking asking = Asking.Nothing, string note = null)
+        {
+            bool seen = WordsInView;
+            if (!seen && asking == Asking.Nothing) asking = Asking.Unlock;
+            _asking = asking;
+            _fillingWords = true;
+            string text = seen ? string.Join("\r\n", S.MyWords) : "";
+            if (!seen || WordsBox.Text.Length == 0) { WordsBox.IsUndoEnabled = false; WordsBox.Text = text; WordsBox.IsUndoEnabled = true; }      // Ctrl+Z mustn't bring them back
+            _fillingWords = false;
+            Visibility V(bool on) => on ? Visibility.Visible : Visibility.Collapsed;
+            WordsBox.Visibility = V(seen);
+            WordsHidden.Visibility = V(!seen);
+            WordsButtons.Visibility = V(seen && asking == Asking.Nothing);
+            HideWordsButton.Content = S.WordsLocked ? "Hide them now" : "Hide behind a password";
+            ChangePasswordButton.Visibility = NoPasswordButton.Visibility = V(S.WordsLocked);
+            PasswordPanel.Visibility = V(asking is Asking.New or Asking.Unlock);
+            ForgotPanel.Visibility = V(asking == Asking.Forgot);
+            PasswordLabel.Text = asking == Asking.New ? "Choose a password. Any length will do. Punctual can't remind you of it, so keep a note of it somewhere safe if you might forget." : "Password";
+            PasswordOkButton.Content = asking == Asking.New ? "Hide my words" : "Show my words";
+            PasswordCancelButton.Visibility = V(asking == Asking.New);
+            ForgotButton.Visibility = V(asking == Asking.Unlock);
+            PasswordHidden.Password = ""; ClearShown();
+            ShowPasswordSwitch.IsChecked = asking == Asking.New;          // so a slip shows before it matters
+            ShowPassword_Changed(null, null);
+            WordsNote.Text = note ?? ""; WordsNote.Visibility = V(note != null);
+        }
+
+        void ClearShown() { PasswordShown.IsUndoEnabled = false; PasswordShown.Text = ""; PasswordShown.IsUndoEnabled = true; }
+        FrameworkElement PasswordField => ShowPasswordSwitch.IsChecked == true ? PasswordShown : PasswordHidden;
+
+        void ShowPassword_Changed(object sender, RoutedEventArgs e)
+        {
+            if (PasswordShown == null || PasswordHidden == null) return;
+            bool show = ShowPasswordSwitch.IsChecked == true;
+            if (sender != null) { if (show) PasswordShown.Text = PasswordHidden.Password; else { PasswordHidden.Password = PasswordShown.Text; ClearShown(); } }
+            PasswordShown.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            PasswordHidden.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        void HideWords_Click(object sender, RoutedEventArgs e)
+        {
+            if (S.WordsLocked) { _wordsOpen = false; ShowWords(); return; }
+            ShowWords(Asking.New); PasswordField.Focus();
+        }
+        void ChangePassword_Click(object sender, RoutedEventArgs e) { ShowWords(Asking.New); PasswordField.Focus(); }
+        void NoPassword_Click(object sender, RoutedEventArgs e) { if (!WordsInView) return; S.WordsLock = null; _wordsOpen = false; Store.Save(S); ShowWords(note: "The password is off."); }
+        void PasswordCancel_Click(object sender, RoutedEventArgs e) => ShowWords();
+        void Forgot_Click(object sender, RoutedEventArgs e) => ShowWords(Asking.Forgot);
+        void KeepWords_Click(object sender, RoutedEventArgs e) => ShowWords();
+        void DeleteWords_Click(object sender, RoutedEventArgs e)
+        {
+            S.MyWords = new List<string>(); S.SealedWords = null; S.WordsLock = null; _wordsOpen = false;
+            Store.Save(S);
+            ShowWords(note: "The list is empty, and there's no password.");
+        }
+        void Password_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter) { e.Handled = true; PasswordOk_Click(null, null); }
+            else if (e.Key == Key.Escape && _asking == Asking.New) { e.Handled = true; ShowWords(); }
+        }
+
+        void PasswordOk_Click(object sender, RoutedEventArgs e)
+        {
+            string typed = ShowPasswordSwitch.IsChecked == true ? PasswordShown.Text : PasswordHidden.Password;
+            void Say(string s) { WordsNote.Text = s; WordsNote.Visibility = Visibility.Visible; PasswordField.Focus(); }
+            if (typed.Length == 0) { Say("Type a password first."); return; }
+            if (_asking == Asking.New)
+            {
+                S.WordsLock = WordLock.Make(typed); _wordsOpen = false;
+                Store.Save(S);
+                ShowWords(note: "Done. Your words are hidden.");
+            }
+            else if (WordLock.Fits(typed, S.WordsLock))
+            {
+                _wordsOpen = true;
+                ShowWords(note: S.WordsUnreadable ? "These words were stored on another PC or Windows account, so Punctual can't read them here." : "They'll be hidden again when you close this window.");
+                WordsBox.Focus();
+            }
+            else Say("That isn't the password." + (Keyboard.IsKeyToggled(Key.CapsLock) ? " Caps Lock is on." : " Capitals count. Switch on Show the password to check it."));
         }
 
         // ---------------- Learn my typing ----------------
@@ -568,7 +663,7 @@ namespace Punctual
             menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Open Punctual", null, (_, __) => ShowFromTray()));
             _trayOn = new System.Windows.Forms.ToolStripMenuItem("Punctual is on", null, (_, __) => SetOn(!S.On, false)) { Checked = S.On };
             menu.Items.Add(_trayOn);
-            _trayAuto = new System.Windows.Forms.ToolStripMenuItem("Tidy as I type", null, (_, __) => { S.Auto = !S.Auto; Store.Save(S); ShowSettings(); }) { Checked = S.Auto };
+            _trayAuto = new System.Windows.Forms.ToolStripMenuItem("Tidy as I type", null, (_, __) => { S.Auto = !S.Auto; if (S.Auto) _auto.SwitchedOn(false); Store.Save(S); ShowSettings(); }) { Checked = S.Auto };
             menu.Items.Add(_trayAuto);
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
             menu.Items.Add(new System.Windows.Forms.ToolStripMenuItem("Quit Punctual", null, (_, __) => App.Quit()));

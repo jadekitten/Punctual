@@ -60,13 +60,25 @@ namespace Punctual
         public bool Auto { get; set; }
         /// <summary>…and after each word, when space is pressed.</summary>
         public bool AutoSpace { get; set; } = true;
+        /// <summary>…and the paragraph that's already there when it's switched on.</summary>
+        public bool AutoEarlier { get; set; } = true;
         public int AutoPauseMs { get; set; } = 2000;
         /// <summary>Programs where it stays out of the way. To begin with: ones for writing code.</summary>
         public List<string> AutoSkip { get; set; } = new List<string> { "Code", "devenv", "notepad++", "sublime_text", "idea64", "pycharm64", "rider64", "powershell_ise" };
         /// <summary>With nothing selected: false = the paragraph the cursor is in, true = everything in the box.</summary>
         public bool WholeBox { get; set; }
         /// <summary>Words to keep exactly as written here.</summary>
-        public List<string> MyWords { get; set; } = new List<string>();
+        [System.Text.Json.Serialization.JsonIgnore] public List<string> MyWords { get; set; } = new List<string>();
+        /// <summary>The password that hides them in the window, as a salted hash, or null.</summary>
+        public string WordsLock { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore] public bool WordsLocked => !string.IsNullOrEmpty(WordsLock);
+        /// <summary>How they're stored: as they are, or encrypted by Windows while there's a password.</summary>
+        [System.Text.Json.Serialization.JsonPropertyName("MyWords")] public List<string> PlainWords { get => WordsLocked ? new List<string>() : MyWords; set => MyWords = value; }
+        public string SealedWords { get => !WordsLocked ? null : MyWords.Count == 0 && _sealed != null ? _sealed : WordLock.Seal(MyWords); set => _sealed = value; }
+        string _sealed;
+        [System.Text.Json.Serialization.JsonIgnore] public bool WordsUnreadable => WordsLocked && _sealed != null && MyWords.Count == 0;
+        /// <summary>After loading. Words that can't be read here (settings brought from another PC) stay as they were stored.</summary>
+        internal void OpenWords() { if (!WordsLocked || _sealed == null) return; if (WordLock.Open(_sealed) is { } w) { MyWords = w; _sealed = null; } }
         /// <summary>Use the person's own examples. Off until they switch it on.</summary>
         public bool Learn { get; set; }
         /// <summary>The slips they taught it, "typed = meant". Never sentences.</summary>
@@ -111,6 +123,7 @@ namespace Punctual
                     var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Options) ?? new AppSettings();
                     s.AutoSkip = (s.AutoSkip ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
                     s.AutoPauseMs = Math.Clamp(s.AutoPauseMs, 500, 30000);
+                    s.OpenWords();
                     s.MyWords = (s.MyWords ?? new List<string>()).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
                     s.Slips = Learning.Read(s.Slips).Take(Learning.MaxPairs).Select(x => x.ToString()).ToList();
                     s.UndoSeconds = Math.Clamp(s.UndoSeconds, 5, 120);
